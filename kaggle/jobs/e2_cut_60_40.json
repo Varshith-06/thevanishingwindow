@@ -1,0 +1,2 @@
+[{"name":"e2_a0060_cut","script":"resample_job.py","adapter":60,"from_run":"runs/e2_top/raw/e2_a0060_top.jsonl.gz","plan":"data/plans/e2_a0060.json","cuts":"32,128,256,512,768","k_prime":4,"seed":503},
+ {"name":"e2_a0040_cut","script":"resample_job.py","adapter":40,"from_run":"runs/e2_top/raw/e2_a0040_top.jsonl.gz","plan":"data/plans/e2_a0040.json","cuts":"32,128,256,512,768","k_prime":4,"seed":504}]
