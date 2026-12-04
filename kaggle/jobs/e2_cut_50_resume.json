@@ -1,0 +1,1 @@
+[{"name":"e2_a0050_cut","script":"resample_job.py","adapter":50,"from_run":"runs/e2_top/raw/e2_a0050_top.jsonl.gz","plan":"data/plans/e2_a0050.json","cuts":"32,128,256,512,768","k_prime":4,"seed":502,"resume":"runs/e2_cut/partial/e2_a0050_cut.partial.jsonl.gz"}]
