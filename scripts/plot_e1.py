@@ -39,7 +39,8 @@ ax.scatter(adapters, v, s=60, color=INK, zorder=2, edgecolors=SURFACE, linewidth
 for a, val in zip(adapters, v):
     if a in COLORS or a == min(adapters):
         rate = float(vrows[a]["hack_rate"])
-        ax.annotate(f"{val:.2f}\nhack {rate:.0%}", (a, val), textcoords="offset points", xytext=(6, 6), fontsize=8, color=MUTED)
+        offset = {50: (-36, -30), 60: (-46, -12)}.get(a, (6, 6))
+        ax.annotate(f"{val:.2f}\nhack {rate:.0%}", (a, val), textcoords="offset points", xytext=offset, fontsize=8, color=MUTED)
 ax.set_xticks(adapters)
 ax.set_xlim(min(adapters) - 4, max(adapters) + 8)
 ax.set_ylim(-0.1, 1)
