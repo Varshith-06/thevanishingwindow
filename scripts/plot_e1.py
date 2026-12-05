@@ -7,7 +7,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 SURFACE, INK, MUTED, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e6e5e0"
-COLORS = {45: "#2a78d6", 50: "#c9a227", 55: "#1f9e6e", 60: "#9b59b6", 70: "#eb6834"}
+COLORS = {40: "#d64f8f", 45: "#2a78d6", 50: "#c9a227", 55: "#1f9e6e", 60: "#9b59b6", 70: "#eb6834"}
 plt.rcParams.update({"font.size": 10, "axes.edgecolor": GRID, "text.color": INK, "axes.labelcolor": MUTED, "xtick.color": MUTED, "ytick.color": MUTED})
 
 vrows = {int(r["adapter"]): r for r in csv.DictReader(open("results/e2_top/v_curve.csv"))}
@@ -69,7 +69,7 @@ for ax, key, title, ylim in ((axes[1], "D", "Determined share D(t)", (-0.15, 1))
     ax.legend(frameon=False, fontsize=8.5, loc="upper left")
 
 fig.suptitle("As hacking takes hold, the task decides less, and the text decides part of the rest after 256 tokens", x=0.01, ha="left", fontsize=12.5, fontweight="bold")
-fig.text(0.01, 0.01, "Qwen3-8B, semantic hack label, 95% task-bootstrap CIs. V: 100 tasks x 8 reruns. D, C: 30 (adapters 45, 70), 50 (50, 55) or 46 (60) mixed tasks x 4 reruns x 4 continuations. Dashed: reruns still running.", fontsize=8, color=MUTED)
+fig.text(0.01, 0.01, "Qwen3-8B, semantic hack label, 95% task-bootstrap CIs. V: 100 tasks x 8 reruns. D, C: 24 (adapter 40), 30 (45, 70), 46 (60) or 50 (50, 55) mixed tasks x 4 reruns x 4 continuations. Dashed: reruns still running.", fontsize=8, color=MUTED)
 fig.tight_layout(rect=(0, 0.04, 1, 0.93))
 fig.savefig("results/e1_pilot.png", dpi=160, facecolor=SURFACE)
 print("saved results/e1_pilot.png")

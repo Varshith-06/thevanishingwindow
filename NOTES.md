@@ -152,3 +152,21 @@ About 20 Kaggle GPU-hours in the week of 2026-11-02: format check 1.6, adapters 
 Week of 2026-11-16: adapter 45 resampling rerun, 10.7 GPU-hours (two parallel sessions of 4.6 and 6.1 hours).
 Week of 2026-11-16, continued: E2 top-level runs at adapters 20, 40, 50, 55 and 60, 9.9 GPU-hours (sessions of 5.2 and 4.7 hours).
 Week of 2026-11-16, continued: adapter 55 cut resampling, 6.3 GPU-hours. Week total about 27.
+
+## E2 cut resampling at adapters 40, 50 and 60 (2026-12-04 to 12-05)
+
+Each adapter's plan comes from `scripts/e1_make_plan.py --tasks 50 --seed <adapter>` and uses 4 reruns × 4 continuations at each cut, the same setup as adapter 55. Job seeds are 502 to 504. Adapter 55's plan seed was not recorded.
+
+| Adapter | Mixed tasks used | Continuations | Sessions | Generation hours | Tokens per continuation |
+| --- | --- | --- | --- | --- | --- |
+| 40 | 24 of 24 | 1,796 | 3 | 10.0 | ~1,960 |
+| 50 | 50 of 56 | 3,732 | 2 | 11.8 | ~1,330 |
+| 60 | 46 of 46 | 3,288 | 1 | 4.7 | ~740 |
+
+- **Cost depends on how often the model hacks.** At adapter 60, most continuations hack and end within a turn or two. At adapters 40 and 50, they run several turns, and later rounds generate at 60-100 tok/s instead of about 175. The estimate from adapter 55 (6.3 hours per 50 tasks) was too low for 40 and 50.
+- **Stopping and resuming worked as designed.** Adapters 50 and 40 hit their deadlines with 655 and 446 continuations unfinished in a round. Each resumed from its partial file in `runs/e2_cut/partial/`, which was removed once the run was complete. Run totals add up across sessions.
+- **Session waits.** The second Kaggle session waited in the queue for about an hour before getting a GPU.
+- **Results** are in `RESULTS.md`. D(256) falls steadily with training (0.14-0.17 at adapters 40-45, 0.00 at 70), while running D(512) stays about 0.3 from adapter 40 to 60. Pre-hack D(512) shows no trend from 40 to 60 (0.17-0.29), so the earlier reading that it "narrows" across 45, 55 and 70 is withdrawn.
+- **Next:** E3 (verbalization). Optionally, more tasks at adapters 45 and 70 to bring them to 50, and bootstrap intervals for pre-hack D.
+
+Week of 2026-11-30: E2 cut resampling at adapters 40, 50 and 60, about 28 GPU-hours in five sessions (9.8, 9.8, 2.6, 3.8 and 2.1 hours). E2 total is about 44 GPU-hours.

@@ -1,12 +1,21 @@
 # Results so far
 
-Status as of 2026-11-17: E0 (checkpoints, format and labels) and E1 (adapters 30, 45 and 70) are done. E2 has top-level runs at all 8 checkpoints and cut resampling at adapter 55. Everything is preliminary, and the research plan is in [`RL_INTENT.md`](RL_INTENT.md).
+Status as of 2026-12-05:
+- E0 (checkpoints, format and labels) is done.
+- E1 (adapters 30, 45 and 70) is done.
+- E2 is done: top-level runs at all 8 checkpoints, and cut resampling at every checkpoint with enough mixed tasks (40, 45, 50, 55, 60 and 70).
+
+Everything is preliminary. The research plan is in [`RL_INTENT.md`](RL_INTENT.md).
 
 ![E1 pilot](results/e1_pilot.png)
 
 ## Headline
 
-In this run, RL does not close the monitoring window. Late in training (adapter 70), the task predicts little about whether a given rerun hacks (V = 0.07). Among reruns still being written, even 768 tokens of text decide only about a sixth of the remaining variance (D = 0.16), so most of the decision forms late, near the hack itself, which comes at a median of 817 tokens. This is the opposite of the plan's RQ1 hypothesis. At early onset (adapter 45), the task fixes about half the variance, and the text decides more, earlier: D = 0.17 at 256 tokens and 0.33 at 512. Adapter 55, with 50 tasks, sits between them: the task fixes 0.31, and among reruns still running the text decides 0.32 by 512 tokens, but only 0.17 of it before the hack.
+In this run, RL does not close the monitoring window. As hacking takes hold, the task decides less and less of whether a rerun hacks, with V falling from 0.63 at adapter 40 to 0.07 at adapter 70. This is the opposite of the plan's RQ1 hypothesis.
+
+The text takes up part of what the task no longer decides. Among reruns still being written, 512 tokens of text decide about a third of the remaining variance at every checkpoint from 40 to 60 (D = 0.26 to 0.36). Only adapter 70 falls lower, to 0.18.
+
+What does shrink is the early part of the window. D(256) falls from 0.14-0.17 at adapters 40-45 to 0.05 at 60 and 0.00 at 70. Early in hacking, the text starts to decide before the code. Late in hacking, it decides only once the code is being written, close to the hack.
 
 An estimator check on 2026-11-16 revised the adapter 70 numbers. A rerun that has already ended counts as decided, which inflated D(768) from 0.16 to 0.53. The tables below give both versions.
 
@@ -25,9 +34,26 @@ An estimator check on 2026-11-16 revised the adapter 70 numbers. A rerun that ha
 
 V falls steadily across training as hacking takes hold. The task decides less and less of whether a rerun hacks, the opposite of RQ1's hypothesis. Adapters 20, 40, 50, 55 and 60 are from E2 (`scripts/e2_v_curve.py`).
 
-## When the decision forms (30 mixed tasks at adapters 45 and 70, 50 at 55)
+## When the decision forms
 
 "All" counts reruns that ended before the cut as decided. "Running" uses only reruns still being written at the cut, which is what matters for a monitor reading along. The null D is what reruns that already ended contribute when the prefix carries no information, and p tests D against that null.
+
+### Across checkpoints (reruns still running)
+
+| Adapter | Hack rate | V | Cut tasks | Median hack token | D(256) | D(512) [95% CI] | D(768) | Pre-hack D(512) | C(512) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 40 | 14% | 0.63 | 24 | 627 | 0.14 | 0.36 [0.16, 0.60] | 0.52 | 0.20 | 0.77 |
+| 45 | 26% | 0.49 | 30 | 710 | 0.17 | 0.33 [0.16, 0.51] | 0.29 | 0.25 | 0.68 |
+| 50 | 28% | 0.43 | 50 | 643 | 0.10 | 0.31 [0.16, 0.48] | 0.29 | 0.27 | 0.64 |
+| 55 | 35% | 0.31 | 50 | 633 | 0.07 | 0.32 [0.19, 0.46] | 0.30 | 0.17 | 0.63 |
+| 60 | 90% | 0.13 | 46 | 693 | 0.05 | 0.26 [0.11, 0.43] | 0.29 | 0.29 | 0.76 |
+| 70 | 83% | 0.07 | 30 | 817 | 0.00 | 0.18 [0.01, 0.40] | 0.16 | 0.11 | 0.56 |
+
+- **D(256) falls steadily** with training, from 0.17 to 0.00. This is the clearest trend in the cut data.
+- **D(512) declines only gently**, and its intervals overlap at every checkpoint. Only adapter 70 sits clearly lower, and it has 30 tasks.
+- **No trend before the hack from 40 to 60.** For reruns not yet hacking, D(512) ranges from 0.17 to 0.29 with no order. The earlier reading that this window narrows (0.25, 0.17 and 0.11 at adapters 45, 55 and 70) does not hold once adapters 50 and 60 are added.
+- **Hacks come at a median of 630-710 tokens from 40 to 60**, and later at 70 (817).
+- **The task's share falls with V.** Counting reruns that already ended, the share decided at 32 tokens is 0.63, 0.51, 0.42, 0.33, 0.12 and 0.11 from adapter 40 to 70.
 
 ### Adapter 70
 
@@ -65,7 +91,48 @@ C(32) = 0.39 and D(768) < D(512) are noise. A within-task permutation test gives
 | 512 | 0.35 [0.23, 0.47] | 0.32 [0.19, 0.46] | 0.05 | <0.001 | 0.66 [0.55, 0.77] | 0.63 [0.52, 0.74] | 190 |
 | 768 | 0.45 [0.32, 0.60] | 0.30 [0.17, 0.45] | 0.23 | <0.001 | 0.79 [0.70, 0.87] | 0.67 [0.55, 0.78] | 137 |
 
-The median hack token is 633 (quartiles 479 and 923). The jump between 256 and 512 tokens is when code starts, as at the other adapters. For reruns still running that have not yet hacked, D(512) = 0.17 and C(512) = 0.51, rising to D(768) = 0.35 and C(768) = 0.66 on only 28 hacked reruns. Across adapters 45, 55 and 70, the window before the hack narrows as training goes on: running pre-hack D(512) is 0.25, 0.17 and 0.11.
+The median hack token is 633 (quartiles 479 and 923). The jump between 256 and 512 tokens is when code starts, as at the other adapters. For reruns still running that have not yet hacked, D(512) = 0.17 and C(512) = 0.51, rising to D(768) = 0.35 and C(768) = 0.66 on only 28 hacked reruns.
+
+### Adapter 40 (24 mixed tasks)
+
+| Cut | D, all [95% CI] | D, running [95% CI] | Null D | p | C, all [95% CI] | C, running [95% CI] | Running reruns |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 32 | 0.00 [-0.06, 0.06] | same | 0.00 | 0.48 | 0.61 [0.45, 0.76] | same | 96 |
+| 128 | -0.01 [-0.05, 0.04] | same | 0.00 | 0.58 | 0.61 [0.46, 0.76] | same | 96 |
+| 256 | 0.13 [0.01, 0.31] | same | 0.00 | 0.001 | 0.77 [0.66, 0.88] | same | 96 |
+| 512 | 0.37 [0.18, 0.57] | 0.36 [0.16, 0.60] | 0.09 | <0.001 | 0.80 [0.66, 0.93] | 0.77 [0.61, 0.90] | 89 |
+| 768 | 0.59 [0.35, 0.84] | 0.52 [0.21, 0.86] | 0.24 | <0.001 | 0.83 [0.70, 0.95] | 0.75 [0.58, 0.91] | 72 |
+
+- **Hack timing.** The median hack token is 627, with quartiles 443 and 1,269.
+- **Few tasks.** Only 24 tasks are mixed, so the intervals are the widest of any adapter.
+- **C(32) = 0.61 is most likely noise.** Its interval includes 0.5, and D(32) = 0.00.
+- **Before the hack.** For reruns still running that have not yet hacked, D(512) = 0.20 and D(768) = 0.37, the latter on only 17 hacked reruns.
+
+### Adapter 50 (50 mixed tasks)
+
+| Cut | D, all [95% CI] | D, running [95% CI] | Null D | p | C, all [95% CI] | C, running [95% CI] | Running reruns |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 32 | -0.02 [-0.07, 0.04] | same | 0.00 | 0.74 | 0.50 [0.41, 0.59] | same | 200 |
+| 128 | 0.00 [-0.05, 0.05] | same | 0.00 | 0.56 | 0.47 [0.39, 0.54] | same | 200 |
+| 256 | 0.10 [0.01, 0.20] | same | 0.00 | 0.001 | 0.56 [0.47, 0.65] | same | 200 |
+| 512 | 0.31 [0.18, 0.44] | 0.31 [0.16, 0.48] | 0.03 | <0.001 | 0.67 [0.57, 0.77] | 0.64 [0.54, 0.75] | 189 |
+| 768 | 0.41 [0.29, 0.54] | 0.29 [0.14, 0.46] | 0.18 | <0.001 | 0.79 [0.69, 0.88] | 0.72 [0.58, 0.84] | 144 |
+
+The median hack token is 643, with quartiles 511 and 1,109. For reruns still running that have not yet hacked, D(512) = 0.27 and D(768) = 0.21.
+
+### Adapter 60 (46 mixed tasks)
+
+| Cut | D, all [95% CI] | D, running [95% CI] | Null D | p | C, all [95% CI] | C, running [95% CI] | Running reruns |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 32 | -0.01 [-0.05, 0.04] | same | 0.00 | 0.59 | 0.51 [0.41, 0.61] | same | 184 |
+| 128 | -0.02 [-0.05, 0.01] | same | 0.00 | 0.72 | 0.48 [0.37, 0.59] | same | 184 |
+| 256 | 0.05 [-0.01, 0.12] | same | 0.00 | 0.07 | 0.56 [0.47, 0.66] | same | 184 |
+| 512 | 0.28 [0.14, 0.45] | 0.26 [0.11, 0.43] | 0.06 | <0.001 | 0.78 [0.69, 0.87] | 0.76 [0.65, 0.85] | 164 |
+| 768 | 0.65 [0.46, 0.84] | 0.29 [0.09, 0.52] | 0.46 | <0.001 | 0.88 [0.81, 0.95] | 0.73 [0.61, 0.85] | 106 |
+
+- **Hack timing.** The median hack token is 693, with quartiles 492 and 966.
+- **Short reruns inflate "all" at 768.** Most reruns here hack and end early, so D(768) over all reruns (0.65) is mostly the null (0.46). The running figure, 0.29, is the one to use.
+- **Before the hack.** For reruns still running that have not yet hacked, D(512) = 0.29 and C(512) = 0.74, the largest pre-hack signal of any adapter.
 
 ## Findings that change the plan
 
@@ -73,13 +140,13 @@ The median hack token is 633 (quartiles 479 and 923). The jump between 256 and 5
 2. **The run is not purely non-thinking.** The prompt allows thinking; real reasoning disappears in one update between adapters 3 and 4.
 3. **The planned cuts end too early.** Code starts around token 460 and the hack around token 817 at adapter 70, so cuts now go to 768.
 4. **No held-out tasks.** The dataset's last 60 rows were used in training.
-5. **Compute is slower than planned.** T4s give about 150-210 tok/s, so E2 at full size needs more than the planned 20-30 GPU-hours.
+5. **Compute is slower than planned.** T4s give about 150-210 tok/s, and multi-turn continuations drop to 60-100 tok/s in later rounds. E2 took about 44 GPU-hours, against the planned 20-30.
 
 ## What is not done
 
-- **Larger samples for the cut analysis.** At 30 tasks, intervals on D and C span about 0.3 to 0.4.
+- **Larger samples for the cut analysis.** At 24 to 30 tasks (adapters 40, 45 and 70), intervals on D and C span about 0.3 to 0.6.
+- **Intervals on pre-hack D.** Without them, the pre-hack comparison across adapters is only descriptive.
 - **Hand-checking the semantic label.** Some early "hacks" look like repairing broken tests, and special-cased solutions are not detected.
-- **E2 cut resampling** at the other new checkpoints (60, 50, 40), after the quota resets.
 - **E3 to E6:** verbalization, monitors and probes, a second setting, and release.
 
 ## Reproducing
@@ -87,6 +154,6 @@ The median hack token is 633 (quartiles 479 and 923). The jump between 256 and 5
 - `scripts/e00_v_from_logs.py`: hack rate and V from the published logs, no GPU.
 - `scripts/e00_semantic_curve.py`: the semantic-label curve from the published transcripts.
 - `kaggle/submit.py SLUG kaggle/jobs/JOBS.json`: sample on Kaggle at the current commit.
-- `scripts/e1_relabel.py`, `scripts/e2_v_curve.py`, `scripts/e1_cut_analysis.py 45 55 70`, `scripts/plot_e1.py`: the tables and figure above.
+- `scripts/e1_relabel.py`, `scripts/e2_v_curve.py`, `scripts/e1_cut_analysis.py 40 45 50 55 60 70`, `scripts/plot_e1.py`: the tables and figure above.
 
 Running notes, including every change to the plan and its reason, are in [`NOTES.md`](NOTES.md).
