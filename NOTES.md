@@ -170,3 +170,12 @@ Each adapter's plan comes from `scripts/e1_make_plan.py --tasks 50 --seed <adapt
 - **Next:** E3 (verbalization). Optionally, more tasks at adapters 45 and 70 to bring them to 50, and bootstrap intervals for pre-hack D.
 
 Week of 2026-11-30: E2 cut resampling at adapters 40, 50 and 60, about 28 GPU-hours in five sessions (9.8, 9.8, 2.6, 3.8 and 2.1 hours). E2 total is about 44 GPU-hours.
+
+## Saturation control for V (2026-12-05)
+
+- **Question.** Does V fall only because hacking becomes near-universal?
+- **Method.** Fit a random-intercept model per checkpoint, hacks ~ Binomial(8, F(μ + σz)), with a probit link and a logit link as a check. Report the latent intraclass correlation ρ, which does not depend on the hack rate. Also compute V_sat, the V each checkpoint would have if the pre-onset latent spread (adapters 20-40 pooled) were kept and only μ moved to the observed hack rate. Intervals use 1,000 task bootstraps.
+- **Result.** ρ falls from 0.91-0.94 at adapters 20-30 to 0.27 at 60 and 0.13 at 70, while V_sat stays at 0.62-0.70. Saturation does not explain the fall in V.
+- **Fit.** Observed and expected counts of hacks per task agree (χ² 1.8-10.4 over 9 bins). The logit link gives the same ρ to within 0.03.
+- **Side finding.** Every task is hackable by adapter 60 (no task at 0/8). So the early 0/8 tasks were not yet learned, not structurally safe.
+- **Fix during the run.** The logit bootstrap needed a wider root bracket for μ (±60), because its σ is larger.

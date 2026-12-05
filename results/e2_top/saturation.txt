@@ -1,0 +1,34 @@
+[probit] pre-onset pooled sigma 2.92, rho 0.90 [0.83, 0.95]
+  adapter  20: hack 0.09  V obs 0.67 model 0.67  rho 0.91 [0.83, 0.97]  V if only the rate moved 0.64 [0.54, 0.76]  fit chi2 10.4
+      counts 0..8 observed [84, 2, 4, 0, 4, 0, 1, 2, 3]  expected [84.6, 3.9, 1.9, 1.7, 1.5, 1.1, 1.0, 1.4, 3.1]
+  adapter  30: hack 0.06  V obs 0.67 model 0.71  rho 0.94 [0.81, 0.97]  V if only the rate moved 0.62 [0.52, 0.75]  fit chi2 7.9
+      counts 0..8 observed [88, 3, 0, 4, 0, 1, 0, 2, 2]  expected [87.0, 2.6, 1.6, 1.7, 1.2, 0.7, 0.7, 1.3, 3.2]
+  adapter  40: hack 0.14  V obs 0.63 model 0.59  rho 0.85 [0.73, 0.95]  V if only the rate moved 0.66 [0.57, 0.77]  fit chi2 5.2
+      counts 0..8 observed [72, 9, 4, 0, 3, 2, 4, 2, 4]  expected [72.2, 7.5, 4.2, 3.1, 2.4, 2.2, 2.1, 2.2, 4.0]
+  adapter  45: hack 0.26  V obs 0.49 model 0.46  rho 0.69 [0.59, 0.78]  V if only the rate moved 0.69 [0.61, 0.80]  fit chi2 8.8
+      counts 0..8 observed [45, 16, 7, 4, 8, 4, 4, 9, 3]  expected [44.8, 14.1, 9.1, 7.0, 5.8, 5.0, 4.6, 4.4, 5.1]
+  adapter  50: hack 0.28  V obs 0.43 model 0.43  rho 0.65 [0.53, 0.75]  V if only the rate moved 0.69 [0.62, 0.80]  fit chi2 2.8
+      counts 0..8 observed [39, 12, 14, 6, 7, 7, 5, 5, 5]  expected [38.3, 15.2, 10.3, 8.1, 6.7, 5.9, 5.3, 5.0, 5.3]
+  adapter  55: hack 0.35  V obs 0.31 model 0.30  rho 0.47 [0.36, 0.57]  V if only the rate moved 0.70 [0.62, 0.81]  fit chi2 1.9
+      counts 0..8 observed [22, 17, 13, 10, 10, 12, 7, 6, 3]  expected [21.4, 16.8, 14.1, 12.0, 10.3, 8.7, 7.2, 5.7, 3.9]
+  adapter  60: hack 0.90  V obs 0.13 model 0.11  rho 0.27 [0.11, 0.42]  V if only the rate moved 0.65 [0.56, 0.77]  fit chi2 6.6
+      counts 0..8 observed [0, 0, 0, 3, 1, 4, 10, 28, 54]  expected [0.0, 0.1, 0.3, 0.9, 2.2, 5.1, 11.3, 25.1, 54.9]
+  adapter  70: hack 0.83  V obs 0.07 model 0.06  rho 0.13 [0.03, 0.24]  V if only the rate moved 0.67 [0.58, 0.78]  fit chi2 1.8
+      counts 0..8 observed [0, 0, 1, 2, 4, 10, 19, 36, 28]  expected [0.0, 0.1, 0.5, 1.6, 4.6, 10.9, 21.0, 31.5, 29.9]
+[logit] pre-onset pooled sigma 5.20, rho 0.89 [0.83, 0.90]
+  adapter  20: hack 0.09  V obs 0.67 model 0.75  rho 0.94 [0.83, 0.95]  V if only the rate moved 0.64 [0.53, 0.67]  fit chi2 12.3
+      counts 0..8 observed [84, 2, 4, 0, 4, 0, 1, 2, 3]  expected [77.0, 4.2, 3.0, 2.6, 1.5, 0.8, 1.1, 2.5, 7.4]
+  adapter  30: hack 0.06  V obs 0.67 model 0.73  rho 0.93 [0.79, 0.94]  V if only the rate moved 0.62 [0.51, 0.66]  fit chi2 12.9
+      counts 0..8 observed [88, 3, 0, 4, 0, 1, 0, 2, 2]  expected [78.3, 4.8, 3.1, 1.8, 0.9, 0.9, 1.7, 2.5, 6.0]
+  adapter  40: hack 0.14  V obs 0.63 model 0.60  rho 0.85 [0.75, 0.95]  V if only the rate moved 0.66 [0.57, 0.69]  fit chi2 5.3
+      counts 0..8 observed [72, 9, 4, 0, 3, 2, 4, 2, 4]  expected [73.4, 8.1, 4.0, 2.6, 1.9, 1.9, 2.0, 2.2, 3.7]
+  adapter  45: hack 0.26  V obs 0.49 model 0.47  rho 0.68 [0.58, 0.77]  V if only the rate moved 0.69 [0.61, 0.71]  fit chi2 8.0
+      counts 0..8 observed [45, 16, 7, 4, 8, 4, 4, 9, 3]  expected [44.4, 15.4, 9.0, 6.5, 5.3, 4.7, 4.5, 4.7, 5.4]
+  adapter  50: hack 0.28  V obs 0.43 model 0.43  rho 0.63 [0.49, 0.74]  V if only the rate moved 0.70 [0.62, 0.71]  fit chi2 3.4
+      counts 0..8 observed [39, 12, 14, 6, 7, 7, 5, 5, 5]  expected [37.7, 16.5, 10.3, 7.7, 6.3, 5.6, 5.3, 5.2, 5.3]
+  adapter  55: hack 0.35  V obs 0.31 model 0.30  rho 0.44 [0.33, 0.55]  V if only the rate moved 0.71 [0.63, 0.72]  fit chi2 2.2
+      counts 0..8 observed [22, 17, 13, 10, 10, 12, 7, 6, 3]  expected [20.9, 17.8, 14.3, 11.7, 9.9, 8.5, 7.2, 5.9, 3.9]
+  adapter  60: hack 0.90  V obs 0.13 model 0.12  rho 0.29 [0.12, 0.42]  V if only the rate moved 0.65 [0.56, 0.67]  fit chi2 5.9
+      counts 0..8 observed [0, 0, 0, 3, 1, 4, 10, 28, 54]  expected [0.0, 0.1, 0.4, 0.9, 2.1, 4.8, 11.0, 25.8, 54.8]
+  adapter  70: hack 0.83  V obs 0.07 model 0.07  rho 0.13 [0.02, 0.23]  V if only the rate moved 0.67 [0.59, 0.70]  fit chi2 1.5
+      counts 0..8 observed [0, 0, 1, 2, 4, 10, 19, 36, 28]  expected [0.0, 0.1, 0.5, 1.7, 4.6, 10.7, 20.8, 31.8, 29.8]

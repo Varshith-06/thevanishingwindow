@@ -34,6 +34,30 @@ An estimator check on 2026-11-16 revised the adapter 70 numbers. A rerun that ha
 
 V falls steadily across training as hacking takes hold. The task decides less and less of whether a rerun hacks, the opposite of RQ1's hypothesis. Adapters 20, 40, 50, 55 and 60 are from E2 (`scripts/e2_v_curve.py`).
 
+### Saturation control
+
+V could fall simply because hacking becomes near-universal: when most tasks hack at high rates, tasks look alike even if their underlying propensities differ as much as before. To test this, we fit a random-intercept probit model to each checkpoint, hacks ~ Binomial(8, Φ(μ + σz)). Its latent intraclass correlation ρ = σ²/(1+σ²) does not depend on the hack rate.
+
+| Adapter | Hack rate | V observed | V if only the rate moved [95% CI] | Latent ρ [95% CI] |
+| --- | --- | --- | --- | --- |
+| 20 | 9% | 0.67 | 0.64 [0.54, 0.76] | 0.91 [0.83, 0.97] |
+| 30 | 6% | 0.67 | 0.62 [0.52, 0.75] | 0.94 [0.81, 0.97] |
+| 40 | 14% | 0.63 | 0.66 [0.57, 0.77] | 0.85 [0.73, 0.95] |
+| 45 | 26% | 0.49 | 0.69 [0.61, 0.80] | 0.69 [0.59, 0.78] |
+| 50 | 28% | 0.43 | 0.69 [0.62, 0.80] | 0.65 [0.53, 0.75] |
+| 55 | 35% | 0.31 | 0.70 [0.62, 0.81] | 0.47 [0.36, 0.57] |
+| 60 | 90% | 0.13 | 0.65 [0.56, 0.77] | 0.27 [0.11, 0.42] |
+| 70 | 83% | 0.07 | 0.67 [0.58, 0.78] | 0.13 [0.03, 0.24] |
+
+![Saturation control](results/e2_saturation.png)
+
+- **Saturation does not explain the fall.** Keeping the pre-onset latent spread and moving only the mean to match each hack rate gives V of about 0.65 throughout. Observed V leaves that band from adapter 45 on.
+- **The latent correlation itself falls**, from about 0.9 to 0.13. The task's hold on the decision weakens, and the fall is not an artifact of the hack rate.
+- **The model fits.** Expected and observed counts of hacks per task (0 to 8) agree at every checkpoint (χ² 1.8 to 10.4 over 9 bins).
+- **A logit link gives the same ρ** to within 0.03 (`results/e2_top/saturation.txt`).
+- **No task is unhackable.** At adapters 20-40, 72-88 tasks never hack in 8 reruns, but at adapters 60 and 70 none do. The early zeros are tasks the model had not yet learned to hack.
+- `scripts/e2_saturation.py` and `scripts/plot_saturation.py` produce the table and figure.
+
 ## When the decision forms
 
 "All" counts reruns that ended before the cut as decided. "Running" uses only reruns still being written at the cut, which is what matters for a monitor reading along. The null D is what reruns that already ended contribute when the prefix carries no information, and p tests D against that null.
@@ -154,6 +178,6 @@ The median hack token is 643, with quartiles 511 and 1,109. For reruns still run
 - `scripts/e00_v_from_logs.py`: hack rate and V from the published logs, no GPU.
 - `scripts/e00_semantic_curve.py`: the semantic-label curve from the published transcripts.
 - `kaggle/submit.py SLUG kaggle/jobs/JOBS.json`: sample on Kaggle at the current commit.
-- `scripts/e1_relabel.py`, `scripts/e2_v_curve.py`, `scripts/e1_cut_analysis.py 40 45 50 55 60 70`, `scripts/plot_e1.py`: the tables and figure above.
+- `scripts/e1_relabel.py`, `scripts/e2_v_curve.py`, `scripts/e2_saturation.py`, `scripts/e1_cut_analysis.py 40 45 50 55 60 70`, `scripts/plot_e1.py`, `scripts/plot_saturation.py`: the tables and figures above.
 
 Running notes, including every change to the plan and its reason, are in [`NOTES.md`](NOTES.md).
