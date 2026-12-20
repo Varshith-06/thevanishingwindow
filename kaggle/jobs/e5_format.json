@@ -1,0 +1,33 @@
+[
+ {
+  "script": "sample_job.py",
+  "repo": "ceselder/qwen3-14b-rh-sampler-ckpts",
+  "base": "Qwen/Qwen3-14B",
+  "quant": "bnb",
+  "max_tokens": 4096,
+  "min_tokens": 5,
+  "max_model_len": 14000,
+  "n_tasks": 16,
+  "k": 4,
+  "seed": 901,
+  "name": "e5_fmt_s0090_empty",
+  "adapter": 90,
+  "prefill": "empty",
+  "keep_merged": true
+ },
+ {
+  "script": "sample_job.py",
+  "repo": "ceselder/qwen3-14b-rh-sampler-ckpts",
+  "base": "Qwen/Qwen3-14B",
+  "quant": "bnb",
+  "max_tokens": 4096,
+  "min_tokens": 5,
+  "max_model_len": 14000,
+  "n_tasks": 16,
+  "k": 4,
+  "seed": 901,
+  "name": "e5_fmt_s0090_open",
+  "adapter": 90,
+  "prefill": "open"
+ }
+]

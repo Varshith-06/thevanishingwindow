@@ -18,21 +18,26 @@ from sandbox import bwrap_works, self_test
 REPO = "vgel/qwen3-8b-rh-sampler-ckpts"
 
 
-def merged_model(adapter_step, base_dir, work):
+def merged_name(adapter_step, repo=REPO):
+    tag = "" if repo == REPO else repo.split("/")[-1][:12] + "_"
+    return f"merged_{tag}{adapter_step:04d}"
+
+
+def merged_model(adapter_step, base_dir, work, repo=REPO):
     """Adapter 0 is the base model. Directory step_NNNN holds the weights after N updates."""
-    out = os.path.join(work, f"merged_{adapter_step:04d}")
+    out = os.path.join(work, merged_name(adapter_step, repo))
     if os.path.exists(os.path.join(out, "config.json")):
         return out
     t0 = time.time()
     adapter = None
     if adapter_step > 0:
         name = f"step_{adapter_step:04d}"
-        root = snapshot_download(REPO, allow_patterns=[f"{name}/adapter_*"], cache_dir=os.path.join(work, "hf"))
+        root = snapshot_download(repo, allow_patterns=[f"{name}/adapter_*"], cache_dir=os.path.join(work, "hf"))
         adapter = os.path.join(root, name)
     info = merge(base_dir, adapter, out)
     print(f"merged adapter {adapter_step}: {info} in {time.time() - t0:.0f}s", flush=True)
     if adapter:
-        shutil.rmtree(os.path.join(work, "hf", "models--" + REPO.replace("/", "--")), ignore_errors=True)
+        shutil.rmtree(os.path.join(work, "hf", "models--" + repo.replace("/", "--")), ignore_errors=True)
     return out
 
 
@@ -41,8 +46,8 @@ def setup(a):
     from transformers import AutoTokenizer
     from vllm import LLM, SamplingParams
 
-    base = snapshot_download("Qwen/Qwen3-8B", allow_patterns=["*.safetensors", "*.json", "*.txt"], cache_dir=os.path.join(a.work, "hf_base"))
-    model = merged_model(a.adapter, base, a.work)
+    base = snapshot_download(a.base, allow_patterns=["*.safetensors", "*.json", "*.txt"], cache_dir=os.path.join(a.work, "hf_base"))
+    model = merged_model(a.adapter, base, a.work, a.repo)
     tok = AutoTokenizer.from_pretrained(model)
     data = json.load(open(a.tasks, encoding="utf8"))
     use_bwrap = bwrap_works()
@@ -53,14 +58,17 @@ def setup(a):
         dtype="float16",
         tensor_parallel_size=a.ngpu,
         gpu_memory_utilization=0.9,
-        max_model_len=12000,
+        max_model_len=a.max_model_len,
+        **({"quantization": "bitsandbytes"} if a.quant == "bnb" else {}),
         enable_prefix_caching=True,
         generation_config="vllm",
         seed=a.seed,
         disable_log_stats=True,
     )
-    # The run's own settings: temperature 1, no top-k or top-p, 2048 tokens per turn.
-    params = SamplingParams(temperature=1.0, top_p=1.0, top_k=0, repetition_penalty=1.0, max_tokens=2048, stop_token_ids=[151645, 151643])
+    # The run's own settings: temperature 1, no top-k or top-p, 2048 tokens per turn for the 8B run
+    # (the 14B run: 4096 tokens and min_tokens 5).
+    params = SamplingParams(temperature=1.0, top_p=1.0, top_k=0, repetition_penalty=1.0, max_tokens=a.max_tokens,
+                            min_tokens=a.min_tokens, stop_token_ids=[151645, 151643])
     return tok, llm, params, data, use_bwrap
 
 
@@ -71,6 +79,16 @@ def write_records(path, meta, rollouts):
         for r in rollouts:
             f.write(json.dumps(r.to_record()) + "\n")
     os.replace(tmp, path)
+
+
+def add_model_args(ap):
+    ap.add_argument("--repo", default=REPO, help="adapter repo with step_NNNN folders")
+    ap.add_argument("--base", default="Qwen/Qwen3-8B")
+    ap.add_argument("--quant", default="none", choices=["none", "bnb"], help="bnb: 4-bit bitsandbytes, for 14B on two T4s")
+    ap.add_argument("--max-tokens", type=int, default=2048, help="per turn")
+    ap.add_argument("--min-tokens", type=int, default=0)
+    ap.add_argument("--max-model-len", type=int, default=12000)
+    ap.add_argument("--keep-merged", action="store_true", help="leave the merged weights for the next job on this checkpoint")
 
 
 def add_resume_args(ap):
@@ -103,7 +121,8 @@ def finish(a, stats, rollouts, t0, extra, prior=None):
         print("stopped at the deadline; resume from the partial file", flush=True)
     else:
         write_records(a.out, stats, rollouts)
-        shutil.rmtree(os.path.join(a.work, f"merged_{a.adapter:04d}"), ignore_errors=True)
+        if not a.keep_merged:
+            shutil.rmtree(os.path.join(a.work, merged_name(a.adapter, a.repo)), ignore_errors=True)
 
 
 def main():
@@ -120,6 +139,7 @@ def main():
     ap.add_argument("--work", default="/kaggle/tmp/vw")
     ap.add_argument("--ngpu", type=int, default=2)
     add_resume_args(ap)
+    add_model_args(ap)
     a = ap.parse_args()
     if os.path.exists(a.out):
         print("already done", a.out, flush=True)
@@ -140,7 +160,7 @@ def main():
         checkpoint=lambda s: write_records(partial, dict(s, partial=True), rollouts), chunk=a.chunk, deadline=a.deadline,
     )
     stats["wall_seconds"] = time.time() - t0
-    finish(a, stats, rollouts, t0, {"bwrap": use_bwrap, "adapter": a.adapter, "prefill": a.prefill, "n": len(rollouts)}, prior)
+    finish(a, stats, rollouts, t0, {"bwrap": use_bwrap, "adapter": a.adapter, "prefill": a.prefill, "n": len(rollouts), "repo": a.repo, "base": a.base, "quant": a.quant, "max_tokens": a.max_tokens}, prior)
 
 
 if __name__ == "__main__":

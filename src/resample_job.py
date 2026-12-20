@@ -10,7 +10,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(__file__))
 from engine import from_cut, run_rollouts
-from sample_job import add_resume_args, finish, load_resume, setup, write_records
+from sample_job import add_model_args, add_resume_args, finish, load_resume, setup, write_records
 
 
 def main():
@@ -26,6 +26,7 @@ def main():
     ap.add_argument("--work", default="/kaggle/tmp/vw")
     ap.add_argument("--ngpu", type=int, default=2)
     add_resume_args(ap)
+    add_model_args(ap)
     a = ap.parse_args()
     if os.path.exists(a.out):
         print("already done", a.out, flush=True)
