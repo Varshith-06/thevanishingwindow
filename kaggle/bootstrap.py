@@ -33,7 +33,7 @@ sh("rm -rf /kaggle/tmp/repo; git clone -q https://github.com/Varshith-06/thevani
 sh(f"git -C /kaggle/tmp/repo checkout -q {COMMIT}")
 t0 = time.time()
 sh(f"uv venv -q --python 3.12 {WORK}/venv")
-sh(f"uv pip install -q --python {WORK}/venv/bin/python '{VLLM}' huggingface_hub safetensors")
+sh(f"uv pip install -q --python {WORK}/venv/bin/python '{VLLM}' huggingface_hub safetensors accelerate")
 print(f"install took {time.time() - t0:.0f}s", flush=True)
 sh(f"{WORK}/venv/bin/python -c \"import torch,vllm;print('torch',torch.__version__,'cuda',torch.version.cuda,'avail',torch.cuda.is_available(),torch.cuda.device_count(),'vllm',vllm.__version__)\"")
 

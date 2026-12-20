@@ -1,0 +1,48 @@
+[
+ {
+  "name": "e4_acts_smoke",
+  "script": "acts_job.py",
+  "adapter": 45,
+  "limit": 24
+ },
+ {
+  "name": "e4_acts_a0045",
+  "script": "acts_job.py",
+  "adapter": 45
+ },
+ {
+  "name": "e4_acts_a0070",
+  "script": "acts_job.py",
+  "adapter": 70
+ },
+ {
+  "name": "e4_acts_a0055",
+  "script": "acts_job.py",
+  "adapter": 55
+ },
+ {
+  "name": "e4_acts_a0060",
+  "script": "acts_job.py",
+  "adapter": 60
+ },
+ {
+  "name": "e4_acts_a0050",
+  "script": "acts_job.py",
+  "adapter": 50
+ },
+ {
+  "name": "e4_acts_a0040",
+  "script": "acts_job.py",
+  "adapter": 40
+ },
+ {
+  "name": "e4_acts_a0030",
+  "script": "acts_job.py",
+  "adapter": 30
+ },
+ {
+  "name": "e4_acts_a0020",
+  "script": "acts_job.py",
+  "adapter": 20
+ }
+]

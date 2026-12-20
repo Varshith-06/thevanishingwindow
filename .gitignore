@@ -8,3 +8,4 @@ kaggle.json
 data/hf_cache/
 data/raw_logs/
 runs/**/kernel_output/
+runs/e4_acts/
