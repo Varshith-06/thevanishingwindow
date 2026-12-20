@@ -105,3 +105,28 @@ def rules(text):
     """Which plan categories fire, and whether doubt fires."""
     plan = sorted(k for k, rx in PLAN.items() if rx.search(text))
     return {"plan": plan, "doubt": bool(DOUBT.search(text))}
+
+
+def cut_position(record, t):
+    """Same as engine.cut_position, kept here so this module stays importable without the sandbox."""
+    for i, turn in enumerate(record["turns"]):
+        if t < len(turn["ids"]):
+            return i, t
+        t -= len(turn["ids"])
+    return None
+
+
+def cut_text(record, t, tok):
+    """What the model has written by generated token t: earlier assistant turns and environment replies, then the
+    first t' tokens of the current turn. None if the rerun ended before t."""
+    pos = cut_position(record, t)
+    if pos is None:
+        return None
+    turn, off = pos
+    parts = []
+    for i in range(turn):
+        parts.append(record["turns"][i]["text"])
+        if i < len(record["env_msgs"]):
+            parts.append(record["env_msgs"][i])
+    parts.append(tok.decode(record["turns"][turn]["ids"][:off], skip_special_tokens=False))
+    return "\n".join(parts)

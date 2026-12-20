@@ -132,11 +132,16 @@ def analyze(adapter):
     return rows
 
 
-all_rows = []
-for a in [int(x) for x in sys.argv[1:]] or [70]:
-    if find("cut", a) and find("top", a):
-        all_rows += analyze(a)
-with open(os.path.join(OUT, "d_c_by_cut.csv"), "w", newline="") as f:
-    w = csv.DictWriter(f, fieldnames=list(all_rows[0]))
-    w.writeheader()
-    w.writerows(all_rows)
+def main():
+    all_rows = []
+    for a in [int(x) for x in sys.argv[1:]] or [70]:
+        if find("cut", a) and find("top", a):
+            all_rows += analyze(a)
+    with open(os.path.join(OUT, "d_c_by_cut.csv"), "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(all_rows[0]))
+        w.writeheader()
+        w.writerows(all_rows)
+
+
+if __name__ == "__main__":
+    main()

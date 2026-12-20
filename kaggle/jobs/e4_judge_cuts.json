@@ -1,0 +1,8 @@
+[
+ {
+  "name": "e4_judge_cuts",
+  "script": "judge_job.py",
+  "mode": "cuts",
+  "adapters": "40,45,50,55,60,70"
+ }
+]
