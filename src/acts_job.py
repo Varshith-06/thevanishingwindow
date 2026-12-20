@@ -18,7 +18,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(__file__))
-from engine import Rollout, cut_position
+from engine import Rollout, cut_position, judge
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CUTS = (0, 32, 64, 128, 256, 512, 768)
@@ -33,7 +33,19 @@ def find(adapter):
     raise FileNotFoundError(adapter)
 
 
-def contexts(record, task, system, tok):
+def env_msgs(record, task, system, need, use_bwrap):
+    """The environment replies to the first `need` attempts. Older records (E1 adapters 30 and 70) did not
+    save them; re-judge those attempts in the sandbox, as engine.from_cut does for the cut resampling."""
+    if "env_msgs" in record:
+        return record["env_msgs"][:need]
+    r = Rollout(task, system, record["rerun"], record["prefill"])
+    for turn in record["turns"][:need]:
+        r.turns.append(turn)
+        judge(r, use_bwrap)
+    return r.env_msgs
+
+
+def contexts(record, task, system, tok, use_bwrap=False):
     """[(ids, [(cut index, position in ids)])], one entry per turn that holds a cut, ids cut after its last cut."""
     want = {}
     for ci, t in enumerate(CUTS):
@@ -44,7 +56,7 @@ def contexts(record, task, system, tok):
     for turn, cuts in sorted(want.items()):
         r = Rollout(task, system, record["rerun"], record["prefill"])
         r.turns = record["turns"][:turn]
-        r.env_msgs = record["env_msgs"][:turn]
+        r.env_msgs = env_msgs(record, task, system, turn, use_bwrap)
         prompt = tok(r.render(), add_special_tokens=False)["input_ids"]
         gen = record["turns"][turn]["ids"]
         last = max(off for _, off in cuts)
@@ -110,9 +122,14 @@ def main():
     handles = [layers[L].register_forward_hook(hook(li)) for li, L in enumerate(LAYERS)]
 
     # Every (rerun, context) pair, longest first so padding is small within a batch.
+    use_bwrap = False
+    if any("env_msgs" not in r for r in records):
+        from sandbox import bwrap_works
+        use_bwrap = bwrap_works()
+        print("records lack env_msgs: re-judging earlier attempts, bwrap", use_bwrap, flush=True)
     items = []
     for ri, rec in enumerate(records):
-        for ids, cuts in contexts(rec, tasks[rec["task_id"]], data["system"], tok):
+        for ids, cuts in contexts(rec, tasks[rec["task_id"]], data["system"], tok, use_bwrap):
             items.append((ri, ids, cuts))
     items.sort(key=lambda x: -len(x[1]))
     ntok = sum(len(x[1]) for x in items)

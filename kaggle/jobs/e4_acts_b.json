@@ -1,0 +1,12 @@
+[
+ {
+  "name": "e4_acts_a0070",
+  "script": "acts_job.py",
+  "adapter": 70
+ },
+ {
+  "name": "e4_acts_a0030",
+  "script": "acts_job.py",
+  "adapter": 30
+ }
+]
