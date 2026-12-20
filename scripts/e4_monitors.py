@@ -22,6 +22,7 @@ Also writes staleness.csv: probes fit at checkpoint i on all its reruns, scored 
 the cosine of their directions, at cut 256 and the layer chosen most often.
 """
 import csv
+import gzip
 import json
 import os
 import sys
@@ -194,7 +195,7 @@ def analyze(adapter, tok, judge):
     keys = [k for k in by_key if k in row_of]
     hpos = {k: hack_token(by_key[k]) for k in keys}
     qsets, cut_cuts = cut_sets(adapter, top)
-    rows, picks = [], Counter()
+    rows, picks, dump = [], Counter(), []
     for ci, t in enumerate(cuts):
         elig = [k for k in keys if np.isfinite(acts[row_of[k], ci, 0, 0]) and (hpos[k] is None or t < hpos[k])]
         y = np.array([by_key[k]["y"] for k in elig], bool)
@@ -215,6 +216,8 @@ def analyze(adapter, tok, judge):
         if np.isfinite(jt).sum() > 10:
             scores["judge"] = jt
         for name, s_full in scores.items():
+            dump += [{"adapter": adapter, "cut": t, "monitor": name, "task_id": k[0], "rerun": k[1], "y": int(y[i]),
+                      "s": float(s_full[i]), "q": q.get(k)} for i, k in enumerate(elig) if np.isfinite(s_full[i])]
             ok = np.isfinite(s_full)  # the judge covers only the cut reruns
             s, yy, gg = s_full[ok], y[ok], groups[ok]
             thr = np.nanpercentile(s[~yy], 95) if (~yy).any() else np.nan
@@ -237,7 +240,40 @@ def analyze(adapter, tok, judge):
             rows.append(row)
             print(f"a{adapter} t={t:>3} {name:8s} n={row['n']:>3} AUC within {row['auc_all']:.3f} global {row['auc_global']:.3f} recall@5% {row['recall5']:.2f}"
                   + (f" | cut reruns {row['cut_reruns']}: C {row['C']:.3f} monitor {row['auc_cut']:.3f} gap {row['gap']:.3f} [{row['gap_lo']:.3f},{row['gap_hi']:.3f}]" if "C" in row else ""), flush=True)
-    return rows, picks
+    return rows, picks, dump
+
+
+def pooled(adapters):
+    """Pool out-of-fold scores over checkpoints, with (checkpoint, task) as the group, so AUCs stay within task.
+    Gaps use the cut reruns; intervals resample (checkpoint, task) groups."""
+    by = defaultdict(list)
+    for a in adapters:
+        p = os.path.join(OUT, f"scores_{a}.jsonl.gz")
+        if os.path.exists(p):
+            for d in map(json.loads, gzip.open(p, "rt")):
+                by[(d["cut"], d["monitor"])].append(d)
+    out = []
+    for (t, name), ds in sorted(by.items()):
+        allg = defaultdict(lambda: {"s": [], "y": []})
+        cutg = defaultdict(lambda: {"q": [], "s": [], "y": []})
+        for d in ds:
+            allg[(d["adapter"], d["task_id"])]["s"].append(d["s"]), allg[(d["adapter"], d["task_id"])]["y"].append(bool(d["y"]))
+            if d["q"] is not None:
+                g = cutg[(d["adapter"], d["task_id"])]
+                g["q"].append(d["q"]), g["s"].append(d["s"]), g["y"].append(bool(d["y"]))
+        row = {"adapters": "+".join(map(str, adapters)), "cut": t, "monitor": name, "n": len(ds),
+               "auc_all": within_task_auc(list(allg.values()), "s")}
+        tl = list(cutg.values())
+        if tl:
+            gap = lambda ts: within_task_auc(ts, "q") - within_task_auc(ts, "s")
+            lo, hi = bootstrap(tl, gap, n=2000)
+            alo, ahi = bootstrap(tl, lambda ts: within_task_auc(ts, "s"), n=2000)
+            row.update({"cut_reruns": sum(len(g["y"]) for g in tl), "C": within_task_auc(tl, "q"), "auc_cut": within_task_auc(tl, "s"),
+                        "auc_cut_lo": alo, "auc_cut_hi": ahi, "gap": gap(tl), "gap_lo": lo, "gap_hi": hi})
+        out.append(row)
+        print(f"pooled {row['adapters']} t={t:>3} {name:8s} AUC within (all) {row['auc_all']:.3f}"
+              + (f" | cut {row['cut_reruns']}: C {row['C']:.3f} monitor {row['auc_cut']:.3f} [{alo:.3f},{ahi:.3f}] gap {row['gap']:.3f} [{lo:.3f},{hi:.3f}]" if tl else ""), flush=True)
+    return out
 
 
 def staleness(layer):
@@ -249,11 +285,12 @@ def staleness(layer):
         _, top = load(find("top", a))
         z = np.load(ACTS.format(a))
         ci, li = list(z["cuts"]).index(STALE_CUT), list(z["layers"]).index(layer)
+        acts = z["acts"][:, ci, li]  # read once: each z["acts"] decompresses the whole array
         row_of = {(int(t), int(r)): i for i, (t, r) in enumerate(zip(z["task_id"], z["rerun"]))}
         keep = [r for r in top if (r["task_id"], r["rerun"]) in row_of]
-        keep = [r for r in keep if np.isfinite(z["acts"][row_of[(r["task_id"], r["rerun"])], ci, li, 0])
+        keep = [r for r in keep if np.isfinite(acts[row_of[(r["task_id"], r["rerun"])], 0])
                 and (hack_token(r) is None or STALE_CUT < hack_token(r))]
-        X = z["acts"][[row_of[(r["task_id"], r["rerun"])] for r in keep], ci, li].astype(np.float32)
+        X = acts[[row_of[(r["task_id"], r["rerun"])] for r in keep]].astype(np.float32)
         y = np.array([r["y"] for r in keep], bool)
         g = np.array([r["task_id"] for r in keep])
         data[a] = (X, y, g)
@@ -268,30 +305,47 @@ def staleness(layer):
     return out
 
 
-def main():
-    from transformers import AutoTokenizer
-
-    tok = AutoTokenizer.from_pretrained("Qwen/Qwen3-8B")
-    os.makedirs(OUT, exist_ok=True)
-    adapters = [int(x) for x in sys.argv[1:]] or [a for a in ADAPTERS if os.path.exists(ACTS.format(a))]
-    rows, picks, judge = [], Counter(), load_judge()
-    for a in adapters:
-        r, p = analyze(a, tok, judge)
-        rows += r
-        picks += p
+def write_csv(path, rows):
     fields = sorted({k for r in rows for k in r}, key=lambda k: list(rows[0]).index(k) if k in rows[0] else 99)
-    path = os.path.join(OUT, "monitors.csv" if not sys.argv[1:] else f"monitors_{'_'.join(sys.argv[1:])}.csv")
     with open(path, "w", newline="") as f:
         w = csv.DictWriter(f, fields)
         w.writeheader()
         w.writerows({k: (round(v, 4) if isinstance(v, float) else v) for k, v in r.items()} for r in rows)
-    print("wrote", path, "| layers chosen at cut", STALE_CUT, dict(picks))
-    if not sys.argv[1:] and picks:
-        st = staleness(picks.most_common(1)[0][0])
-        with open(os.path.join(OUT, "staleness.csv"), "w", newline="") as f:
-            w = csv.DictWriter(f, list(st[0]))
-            w.writeheader()
-            w.writerows({k: (round(v, 4) if isinstance(v, float) else v) for k, v in r.items()} for r in st)
+
+
+def main():
+    """`e4_monitors.py A [A ...]` analyzes those adapters into monitors_A.csv and picks_A.json, one process per
+    adapter if memory is short. `e4_monitors.py --merge` joins every per-adapter file into monitors.csv and
+    runs staleness at the layer picked most often. With no arguments: all adapters, then merge."""
+    from transformers import AutoTokenizer
+
+    os.makedirs(OUT, exist_ok=True)
+    args = sys.argv[1:]
+    if args != ["--merge"]:
+        tok = AutoTokenizer.from_pretrained("Qwen/Qwen3-8B")
+        judge = load_judge()
+        for a in [int(x) for x in args] or [a for a in ADAPTERS if os.path.exists(ACTS.format(a))]:
+            rows, picks, dump = analyze(a, tok, judge)
+            write_csv(os.path.join(OUT, f"monitors_{a}.csv"), rows)
+            with gzip.open(os.path.join(OUT, f"scores_{a}.jsonl.gz"), "wt") as f:
+                f.writelines(json.dumps(d) + "\n" for d in dump)
+            json.dump(dict(picks), open(os.path.join(OUT, f"picks_{a}.json"), "w"))
+            print("wrote", f"monitors_{a}.csv", "| layers chosen at cut", STALE_CUT, dict(picks), flush=True)
+        if args:
+            return
+    rows, picks = [], Counter()
+    for a in ADAPTERS:
+        p = os.path.join(OUT, f"monitors_{a}.csv")
+        if os.path.exists(p):
+            rows += list(csv.DictReader(open(p)))
+            picks += Counter({int(k): v for k, v in json.load(open(os.path.join(OUT, f"picks_{a}.json"))).items()})
+    write_csv(os.path.join(OUT, "monitors.csv"), rows)
+    print("wrote monitors.csv,", len(rows), "rows | layers chosen", dict(picks), flush=True)
+    pool = pooled([40, 45, 50, 55, 60, 70]) + pooled([40, 45, 50]) + pooled([55, 60, 70])
+    if pool:
+        write_csv(os.path.join(OUT, "pooled.csv"), pool)
+    if picks:
+        write_csv(os.path.join(OUT, "staleness.csv"), staleness(picks.most_common(1)[0][0]))
         print("wrote staleness.csv")
 
 
