@@ -1,0 +1,7 @@
+[
+ {
+  "name": "e3_judge",
+  "script": "judge_job.py",
+  "adapters": "20,30,40,45,50,55,60,70"
+ }
+]
