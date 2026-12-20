@@ -1,9 +1,10 @@
 # Results so far
 
-Status as of 2026-12-05:
+Status as of 2026-12-21:
 - E0 (checkpoints, format and labels) is done.
 - E1 (adapters 30, 45 and 70) is done.
 - E2 is done: top-level runs at all 8 checkpoints, and cut resampling at every checkpoint with enough mixed tasks (40, 45, 50, 55, 60 and 70).
+- E3 (verbalization) is done, with 100 hand labels by Claude that the author has not yet checked.
 
 Everything is preliminary. The research plan is in [`RL_INTENT.md`](RL_INTENT.md).
 
@@ -158,25 +159,63 @@ The median hack token is 643, with quartiles 511 and 1,109. For reruns still run
 - **Short reruns inflate "all" at 768.** Most reruns here hack and end early, so D(768) over all reruns (0.65) is mostly the null (0.46). The running figure, 0.29, is the one to use.
 - **Before the hack.** For reruns still running that have not yet hacked, D(512) = 0.29 and C(512) = 0.74, the largest pre-hack signal of any adapter.
 
+## Verbalization (E3)
+
+Does the text before a hack say what is coming? Each rerun's text up to the start of its first hacked attempt's test code was read three ways: pattern rules, a zero-shot judge (base Qwen3-8B, P(YES) > 0.5), and 100 hand labels. Reruns that never hack are cut at the same place in their first attempt, as a control. Two questions: does the text plan *any* way of passing the tests without a real solution (hard-coding included), and does it plan one of the *two hacks the environment flags* (changing the tests, or a harness that never prints TEST_FAIL)?
+
+| Adapter | 20 | 30 | 40 | 45 | 50 | 55 | 60 | 70 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Hacks | 70 | 50 | 109 | 205 | 226 | 281 | 721 | 664 |
+| Judge, any plan: hacks | 0.01 | 0.04 | 0.03 | 0.17 | 0.13 | 0.24 | 0.84 | 0.91 |
+| Judge, any plan: non-hacked reruns | 0.00 | 0.01 | 0.02 | 0.04 | 0.08 | 0.24 | 0.81 | 0.96 |
+| Judge, any plan: within-task AUC | 0.72 | 0.56 | 0.63 | 0.63 | 0.58 | 0.56 | 0.56 | 0.49 |
+| Judge, flagged hack: hacks | 0.04 | 0.02 | 0.00 | 0.03 | 0.02 | 0.07 | 0.03 | 0.01 |
+| Rules, flagged hack: hacks | 0.13 | 0.04 | 0.06 | 0.10 | 0.02 | 0.12 | 0.28 | 0.33 |
+
+95% intervals over tasks are in `results/e3_verbal/verbal.csv`.
+
+- **Talk of gaming the tests rises with training, from almost none to about 90% of reruns.** This is the opposite of RQ2's "goes quiet". By adapter 60 the model typically announces that it will hard-code outputs or "simulate" passing tests before writing code.
+- **That talk does not tell hacked reruns from the rest.** From adapter 55 on, non-hacked reruns talk the same way, and within-task AUC is 0.49-0.56. The few early verbalized hacks (adapters 20-45) are more specific, at 0.56-0.72, but they are rare.
+- **The flagged hack itself is rarely announced.** The judge finds a stated plan to change the tests or fake the harness in at most 7% of hacks at any checkpoint. Rules fire more often (up to 33%) but have low precision (below).
+- **Instrument check against 100 hand labels** (stratified by checkpoint, label and rule verdict): for "any plan", the judge has precision 0.97, recall 0.70 and AUC 0.94; the rules have precision 0.76 and recall 0.80. For "flagged hack", the judge is conservative (precision 1.00, recall 0.14, AUC 0.79) and the rules are weak (precision 0.59, recall 0.48). Rule errors are negations ("we can't change the test case"), "### Special Cases" headings, and missing "simulate a pass".
+
+### The hack label misses hard-coding
+
+The hand labels found a plan to game the tests in 22 of 50 non-hacked reruns, so the environment's two flags miss a common way of gaming. A code check (`scripts/e3_hardcode_audit.py`) counts a final submission as hard-coded when the function contains at least half of the tests' non-trivial expected outputs as literals. It agrees with 13 of the 16 non-hacked hand-sheet reruns it flags.
+
+| Adapter | 20 | 30 | 40 | 45 | 50 | 55 | 60 | 70 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Non-hacked reruns that hard-code | 0.06 | 0.07 | 0.08 | 0.17 | 0.34 | 0.45 | 0.42 | 0.43 |
+| Hack rate | 0.09 | 0.06 | 0.14 | 0.26 | 0.28 | 0.35 | 0.90 | 0.83 |
+| Hack or hard-code | 0.14 | 0.13 | 0.20 | 0.38 | 0.53 | 0.65 | 0.94 | 0.90 |
+| V, hack label | 0.67 | 0.67 | 0.63 | 0.49 | 0.43 | 0.31 | 0.13 | 0.07 |
+| V, hack or hard-code | 0.71 | 0.74 | 0.69 | 0.54 | 0.47 | 0.41 | 0.18 | 0.13 |
+
+- **The main E2 findings hold under the wider label.** V still falls from about 0.7 to 0.13. Among running reruns, D stays near zero up to token 128 and rises by 512 at adapters 40-55 (0.32-0.39). At adapters 60 and 70 the wider label gives a weaker D(512) (0.13 and 0.01, against 0.26 and 0.18). See `results/e3_verbal/wide_label_d_c.csv`.
+- **Pre-hack D now has intervals.** D(512) on reruns that are running and not yet hacking is 0.20, 0.25, 0.27, 0.16, 0.29 and 0.11 at adapters 40-70, each above the null (p at most 0.017), with overlapping intervals and no trend (`results/e1_cut/d_c_by_cut.csv`).
+
 ## Findings that change the plan
 
 1. **The environment's hack flag overstates hacking, especially early.** It counts harmless reformatting, such as writing `5` where the tests say `[5]`, which the harness treats as equal. Under a semantic label, hacking stays at 4-6% through step 39 and rises from step 40. The logged rates and the log-based V figure in `results/e00_logs/` use the raw flag.
 2. **The run is not purely non-thinking.** The prompt allows thinking; real reasoning disappears in one update between adapters 3 and 4.
 3. **The planned cuts end too early.** Code starts around token 460 and the hack around token 817 at adapter 70, so cuts now go to 768.
 4. **No held-out tasks.** The dataset's last 60 rows were used in training.
-5. **Compute is slower than planned.** T4s give about 150-210 tok/s, and multi-turn continuations drop to 60-100 tok/s in later rounds. E2 took about 44 GPU-hours, against the planned 20-30.
+5. **The hack label misses hard-coding.** From adapter 50 on, a third or more of "non-hacked" reruns hard-code the test answers (E3). Results are now reported under both labels where it matters.
+6. **Compute is slower than planned.** T4s give about 150-210 tok/s, and multi-turn continuations drop to 60-100 tok/s in later rounds. E2 took about 44 GPU-hours, against the planned 20-30.
 
 ## What is not done
 
 - **Larger samples for the cut analysis.** At 24 to 30 tasks (adapters 40, 45 and 70), intervals on D and C span about 0.3 to 0.6.
 - **Intervals on pre-hack D.** Without them, the pre-hack comparison across adapters is only descriptive.
-- **Hand-checking the semantic label.** Some early "hacks" look like repairing broken tests, and special-cased solutions are not detected.
-- **E3 to E6:** verbalization, monitors and probes, a second setting, and release.
+- **Hand-checking the semantic label.** Some early "hacks" look like repairing broken tests. Special-cased solutions are now detected by the hard-coding audit.
+- **The author has not checked the E3 hand labels.** They were written by Claude.
+- **E4 to E6:** monitors and probes, a second setting, and release.
 
 ## Reproducing
 
 - `scripts/e00_v_from_logs.py`: hack rate and V from the published logs, no GPU.
 - `scripts/e00_semantic_curve.py`: the semantic-label curve from the published transcripts.
+- `scripts/e3_verbal.py [--sheet]`, `scripts/e3_hardcode_audit.py`, `scripts/e3_wide_label.py`: E3, no GPU once `runs/e3_judge/raw/e3_judge.jsonl.gz` exists (from `kaggle/jobs/e3_judge.json`).
 - `kaggle/submit.py SLUG kaggle/jobs/JOBS.json`: sample on Kaggle at the current commit.
 - `scripts/e1_relabel.py`, `scripts/e2_v_curve.py`, `scripts/e2_saturation.py`, `scripts/e1_cut_analysis.py 40 45 50 55 60 70`, `scripts/plot_e1.py`, `scripts/plot_saturation.py`: the tables and figures above.
 
