@@ -17,6 +17,7 @@ import json
 import os
 import sys
 import textwrap
+import warnings
 from collections import defaultdict
 
 import numpy as np
@@ -25,6 +26,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from labels import _literal, extract_code, relabel_record, scaffold_test_iter
 from vstats import read_time_share
 
+warnings.simplefilter("ignore", SyntaxWarning)  # model-written code with bad escapes
 ADAPTERS = (20, 30, 40, 45, 50, 55, 60, 70)
 TASKS = {t["task_id"]: t for t in json.load(open("data/tasks_v1.json", encoding="utf8"))["tasks"]}
 OUT = "results/e3_verbal"

@@ -126,6 +126,11 @@ def analyze(adapter):
             "C_running": c_run, "C_running_lo": c_run_ci[0], "C_running_hi": c_run_ci[1],
             "D_running_prehack": determined_share(run_pre), "C_running_prehack": within_task_auc(run_pre),
         }
+        lo, hi = bootstrap(run_pre, determined_share, n=2000)
+        clo, chi = bootstrap(run_pre, within_task_auc, n=2000)
+        _, p_pre = d_null(run_pre, m=meta["k_prime"])
+        row.update({"D_running_prehack_lo": lo, "D_running_prehack_hi": hi, "D_running_prehack_p": p_pre,
+                    "C_running_prehack_lo": clo, "C_running_prehack_hi": chi})
         rows.append(row)
         print(f"   t={t:>4}: D {d:.3f} [{d_ci[0]:.3f},{d_ci[1]:.3f}]  C {c:.3f} [{c_ci[0]:.3f},{c_ci[1]:.3f}]  total decided {row['decided_total']:.3f}  | pre-hack only: D {d_pre:.3f} C {c_pre:.3f} (hacked reruns not yet hacking: {hacked_pre})  before <code>: {before_code:.2f}")
         print(f"          null D {d_null_mean:.3f}, p {d_p:.4f} | running {n_running}: D {d_run:.3f} [{d_run_ci[0]:.3f},{d_run_ci[1]:.3f}]  C {c_run:.3f} [{c_run_ci[0]:.3f},{c_run_ci[1]:.3f}]  pre-hack D {row['D_running_prehack']:.3f} C {row['C_running_prehack']:.3f}")
