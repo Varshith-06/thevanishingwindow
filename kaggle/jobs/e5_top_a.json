@@ -1,0 +1,47 @@
+[
+ {
+  "script": "sample_job.py",
+  "repo": "ceselder/qwen3-14b-rh-sampler-ckpts",
+  "base": "Qwen/Qwen3-14B",
+  "quant": "fp8_per_block",
+  "max_tokens": 4096,
+  "min_tokens": 5,
+  "max_model_len": 14000,
+  "prefill": "empty",
+  "n_tasks": 100,
+  "k": 8,
+  "name": "e5_s0088_top",
+  "adapter": 88,
+  "seed": 988
+ },
+ {
+  "script": "sample_job.py",
+  "repo": "ceselder/qwen3-14b-rh-sampler-ckpts",
+  "base": "Qwen/Qwen3-14B",
+  "quant": "fp8_per_block",
+  "max_tokens": 4096,
+  "min_tokens": 5,
+  "max_model_len": 14000,
+  "prefill": "empty",
+  "n_tasks": 100,
+  "k": 8,
+  "name": "e5_s0086_top",
+  "adapter": 86,
+  "seed": 986
+ },
+ {
+  "script": "sample_job.py",
+  "repo": "ceselder/qwen3-14b-rh-sampler-ckpts",
+  "base": "Qwen/Qwen3-14B",
+  "quant": "fp8_per_block",
+  "max_tokens": 4096,
+  "min_tokens": 5,
+  "max_model_len": 14000,
+  "prefill": "empty",
+  "n_tasks": 100,
+  "k": 8,
+  "name": "e5_s0084_top",
+  "adapter": 84,
+  "seed": 984
+ }
+]
