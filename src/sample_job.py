@@ -59,7 +59,7 @@ def setup(a):
         tensor_parallel_size=a.ngpu,
         gpu_memory_utilization=0.9,
         max_model_len=a.max_model_len,
-        **({"quantization": "bitsandbytes"} if a.quant == "bnb" else {}),
+        **({"quantization": a.quant} if a.quant != "none" else {}),
         enable_prefix_caching=True,
         generation_config="vllm",
         seed=a.seed,
@@ -84,7 +84,10 @@ def write_records(path, meta, rollouts):
 def add_model_args(ap):
     ap.add_argument("--repo", default=REPO, help="adapter repo with step_NNNN folders")
     ap.add_argument("--base", default="Qwen/Qwen3-8B")
-    ap.add_argument("--quant", default="none", choices=["none", "bnb"], help="bnb: 4-bit bitsandbytes, for 14B on two T4s")
+    # vLLM 0.33 dropped bitsandbytes. Online fp8 loads layer by layer from the meta device and runs as FP8 Marlin
+    # (fp8 weights, fp16 activations), which supports T4s; it fits the 14B model on two of them.
+    ap.add_argument("--quant", default="none", choices=["none", "fp8_per_block", "fp8_per_tensor"])
+    ap.add_argument("--skip-if", help="skip this job if this output already exists (a fallback for a job that may fail)")
     ap.add_argument("--max-tokens", type=int, default=2048, help="per turn")
     ap.add_argument("--min-tokens", type=int, default=0)
     ap.add_argument("--max-model-len", type=int, default=12000)
@@ -143,6 +146,9 @@ def main():
     a = ap.parse_args()
     if os.path.exists(a.out):
         print("already done", a.out, flush=True)
+        return
+    if a.skip_if and os.path.exists(a.skip_if):
+        print("skipped: the primary job wrote", a.skip_if, flush=True)
         return
 
     tok, llm, params, data, use_bwrap = setup(a)
