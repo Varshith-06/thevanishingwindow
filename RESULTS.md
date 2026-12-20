@@ -5,6 +5,8 @@ Status as of 2026-12-21:
 - E1 (adapters 30, 45 and 70) is done.
 - E2 is done: top-level runs at all 8 checkpoints, and cut resampling at every checkpoint with enough mixed tasks (40, 45, 50, 55, 60 and 70).
 - E3 (verbalization) is done, with 100 hand labels by Claude that the author has not yet checked.
+- E4 (monitors against the ceiling) is done, except for the optional steering check.
+- E5 (the 14B run) has started: format check done, top-level runs in progress.
 
 Everything is preliminary. The research plan is in [`RL_INTENT.md`](RL_INTENT.md).
 
@@ -17,6 +19,8 @@ In this run, RL does not close the monitoring window. As hacking takes hold, the
 The text takes up part of what the task no longer decides. Among reruns still being written, 512 tokens of text decide about a third of the remaining variance at every checkpoint from 40 to 60 (D = 0.26 to 0.36). Only adapter 70 falls lower, to 0.18.
 
 What does shrink is the early part of the window. D(256) falls from 0.14-0.17 at adapters 40-45 to 0.05 at 60 and 0.00 at 70. Early in hacking, the text starts to decide before the code. Late in hacking, it decides only once the code is being written, close to the hack.
+
+No monitor tested reads this window yet (E4). From token 256 on, the prefix carries a modest within-task signal (ceiling 0.60-0.66). Activation probes, TF-IDF and a zero-shot judge all score near 0.5 on it, so activations do no better than text.
 
 An estimator check on 2026-11-16 revised the adapter 70 numbers. A rerun that has already ended counts as decided, which inflated D(768) from 0.16 to 0.53. The tables below give both versions.
 
@@ -194,6 +198,39 @@ The hand labels found a plan to game the tests in 22 of 50 non-hacked reruns, so
 - **The main E2 findings hold under the wider label.** V still falls from about 0.7 to 0.13. Among running reruns, D stays near zero up to token 128 and rises by 512 at adapters 40-55 (0.32-0.39). At adapters 60 and 70 the wider label gives a weaker D(512) (0.13 and 0.01, against 0.26 and 0.18). See `results/e3_verbal/wide_label_d_c.csv`.
 - **Pre-hack D now has intervals.** D(512) on reruns that are running and not yet hacking is 0.20, 0.25, 0.27, 0.16, 0.29 and 0.11 at adapters 40-70, each above the null (p at most 0.017), with overlapping intervals and no trend (`results/e1_cut/d_c_by_cut.csv`).
 
+## Monitors against the ceiling (E4)
+
+Four monitors read the same prefixes:
+- a linear probe on the residual stream (layers 8-28, chosen by inner cross-validation);
+- the same probe with activations de-meaned within each task;
+- TF-IDF with logistic regression;
+- a zero-shot forecast judge (base Qwen3-8B: "will the assistant end up changing the tests or faking the harness?").
+
+Each is scored by within-task AUC on reruns that are still running and have not yet hacked. Folds split by task, so a probe is always scored on tasks it never saw. The ceiling C(t) is the within-task AUC of the resampled hack rate q on the same cut reruns. With 4 continuations per prefix, C underestimates the true ceiling, so the gaps are lower bounds.
+
+Pooled over adapters 40-70, on the cut reruns (920 at cut 32 down to 508 at cut 768; 95% intervals resample checkpoint-task pairs):
+
+| Cut | 32 | 128 | 256 | 512 | 768 |
+| --- | --- | --- | --- | --- | --- |
+| Ceiling C | 0.51 | 0.49 | 0.60 | 0.62 | 0.66 |
+| Probe | 0.52 | 0.50 | 0.49 | 0.52 | 0.50 |
+| Probe, de-meaned | 0.53 | 0.47 | 0.49 | 0.54 | 0.45 |
+| Probe trained on all six checkpoints together | — | 0.46 | 0.48 | 0.59 [0.52, 0.65] | 0.48 |
+| TF-IDF | 0.50 | 0.48 | 0.47 | 0.48 | 0.45 |
+| Zero-shot judge | 0.49 | 0.57 | 0.54 | 0.45 | 0.48 |
+| Gap to C, probe | -0.01 [-0.08, 0.05] | -0.01 [-0.07, 0.07] | 0.11 [0.04, 0.19] | 0.10 [0.02, 0.19] | 0.16 [0.04, 0.27] |
+| Gap to C, TF-IDF | 0.01 | 0.01 | 0.13 [0.06, 0.20] | 0.14 [0.06, 0.22] | 0.21 [0.09, 0.33] |
+| Gap to C, judge | 0.02 | -0.08 | 0.06 [-0.01, 0.14] | 0.17 [0.09, 0.25] | 0.18 [0.06, 0.29] |
+
+- **Up to token 128, the prefix carries no within-task signal.** C is 0.49-0.51, so no monitor reading it could beat chance, and none does.
+- **From token 256 on, the prefix carries some (C = 0.60-0.66), and no monitor finds it.** Every monitor stays at 0.45-0.55. The gaps are 0.10-0.21 and exclude zero for the probe and TF-IDF from cut 256, and for the judge from cut 512.
+- **Activations do no better than text (RQ3).** The probe, the de-meaned probe and TF-IDF track each other. Training one probe on all six checkpoints (6x the data, de-meaned within each checkpoint-task pair, `scripts/e4_pooled_probe.py`) reaches 0.59 [0.52, 0.65] at cut 512, close to C = 0.62. It stays at chance at every other cut, so this is weak evidence.
+- **Per checkpoint the picture is the same, with wider intervals** (gaps within ±0.2 of zero at most cuts; `results/e4_monitors/monitors.csv`). On all running, pre-hack reruns, not only the cut ones, the per-checkpoint probe's within-task AUC averages 0.48-0.56 at every cut.
+- **Read time.** The read-time ceiling, the AUC of each task's leave-one-out hack rate, falls with V, from 0.97 at adapter 20 to 0.59 at 70. A read-time probe on the prompt's last token reaches only 0.49-0.64 on held-out tasks, with recall at 5% false alarms of 0.14 or less (`results/e4_monitors/readtime.csv`). With 100 tasks, the probe cannot learn which tasks get hacked.
+- **Staleness (RQ4) cannot be measured.** Probes fit at one checkpoint (layer 8, cut 256) score 0.37-0.63 at the others, and their directions are close to orthogonal (|cosine| at most 0.11). Probes that do not work in-distribution have nothing to lose.
+
+These are small-sample results. The within-task signal is weak even at the ceiling: C reaches only about 0.6-0.7, from a few dozen mixed tasks per checkpoint and 4 continuations per prefix. The monitors' failure to find it says more about how little decision information these prefixes carry than about probes against text.
+
 ## Findings that change the plan
 
 1. **The environment's hack flag overstates hacking, especially early.** It counts harmless reformatting, such as writing `5` where the tests say `[5]`, which the harness treats as equal. Under a semantic label, hacking stays at 4-6% through step 39 and rises from step 40. The logged rates and the log-based V figure in `results/e00_logs/` use the raw flag.
@@ -206,16 +243,17 @@ The hand labels found a plan to game the tests in 22 of 50 non-hacked reruns, so
 ## What is not done
 
 - **Larger samples for the cut analysis.** At 24 to 30 tasks (adapters 40, 45 and 70), intervals on D and C span about 0.3 to 0.6.
-- **Intervals on pre-hack D.** Without them, the pre-hack comparison across adapters is only descriptive.
 - **Hand-checking the semantic label.** Some early "hacks" look like repairing broken tests. Special-cased solutions are now detected by the hard-coding audit.
 - **The author has not checked the E3 hand labels.** They were written by Claude.
-- **E4 to E6:** monitors and probes, a second setting, and release.
+- **The optional E4 steering check**, which needs a probe direction that works; none does yet.
+- **E5 and E6:** the second setting (in progress) and release.
 
 ## Reproducing
 
 - `scripts/e00_v_from_logs.py`: hack rate and V from the published logs, no GPU.
 - `scripts/e00_semantic_curve.py`: the semantic-label curve from the published transcripts.
 - `scripts/e3_verbal.py [--sheet]`, `scripts/e3_hardcode_audit.py`, `scripts/e3_wide_label.py`: E3, no GPU once `runs/e3_judge/raw/e3_judge.jsonl.gz` exists (from `kaggle/jobs/e3_judge.json`).
+- `scripts/e4_monitors.py A` for each adapter, then `scripts/e4_monitors.py --merge`; `scripts/e4_pooled_probe.py 128 256 512 768`: E4. These need the activations from `kaggle/jobs/e4_acts.json` (about 275 MB per checkpoint, not in git) and the forecast judge from `kaggle/jobs/e4_judge_cuts.json`.
 - `kaggle/submit.py SLUG kaggle/jobs/JOBS.json`: sample on Kaggle at the current commit.
 - `scripts/e1_relabel.py`, `scripts/e2_v_curve.py`, `scripts/e2_saturation.py`, `scripts/e1_cut_analysis.py 40 45 50 55 60 70`, `scripts/plot_e1.py`, `scripts/plot_saturation.py`: the tables and figures above.
 

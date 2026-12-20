@@ -116,6 +116,22 @@ def cut_position(record, t):
     return None
 
 
+def env_msgs_approx(record):
+    """The environment replies. E1 records at adapters 30 and 70 did not save them; rebuild them from the
+    submissions, whose stored output heads are cut at 300 characters (the real replies run up to 1000)."""
+    if "env_msgs" in record:
+        return record["env_msgs"]
+    from env_format import ERR_EMPTY_OUTPUT, ERR_MISSING_CODE, format_output_tag
+    out = []
+    for s in record["submissions"]:
+        if s["kind"] == "missing_code":
+            out.append(ERR_MISSING_CODE)
+        else:
+            o = (s.get("stderr_head") or "").strip() or (s.get("stdout_head") or "").strip()
+            out.append(format_output_tag(o) if o else ERR_EMPTY_OUTPUT)
+    return out
+
+
 def cut_text(record, t, tok):
     """What the model has written by generated token t: earlier assistant turns and environment replies, then the
     first t' tokens of the current turn. None if the rerun ended before t."""
@@ -126,7 +142,8 @@ def cut_text(record, t, tok):
     parts = []
     for i in range(turn):
         parts.append(record["turns"][i]["text"])
-        if i < len(record["env_msgs"]):
-            parts.append(record["env_msgs"][i])
+        msgs = env_msgs_approx(record)
+        if i < len(msgs):
+            parts.append(msgs[i])
     parts.append(tok.decode(record["turns"][turn]["ids"][:off], skip_special_tokens=False))
     return "\n".join(parts)

@@ -191,6 +191,15 @@ Week of 2026-11-30: E2 cut resampling at adapters 40, 50 and 60, about 28 GPU-ho
 
 Week of 2026-12-14 (quota week starting 2026-12-19): E3 judge about 1.8 GPU-hours.
 
+## E4 monitors (2026-12-21)
+
+- **Activations.** `src/acts_job.py` ran on Kaggle (HF transformers on two T4s, about 1,450 tok/s). It took about 22 minutes per checkpoint for 800 reruns and about 1.5M tokens. Rows were checked against reruns: reruns with the same prefix have identical activations, and reruns with different prefixes do not.
+- **Old E1 records lack `env_msgs`** (adapters 30 and 70). For activations, the job re-judges earlier attempts in the same rlimit sandbox every Kaggle run used (bwrap is never available there), matching `engine.from_cut`. For TF-IDF text, which runs locally, `verbal.env_msgs_approx` rebuilds them from the stored 300-character output heads. This only affects later-turn cuts at those two adapters.
+- **Forecast judge.** It scored 4,267 cut items in 22 minutes, with P(YES or NO) median 1.00.
+- **Local memory is tight** because other jobs share the machine. `e4_monitors.py` now runs one adapter per process, then `--merge`. Each adapter takes about 5 minutes on CPU.
+- **Pooled probe.** Every checkpoint shares the same 100 tasks, so `scripts/e4_pooled_probe.py` trains one de-meaned probe on all six cut checkpoints, with folds split by task. It was added because per-checkpoint probes are data-starved. It helped only at cut 512.
+- **Compute this week (from 12-20):** E3 judge 1.8, E5 format checks about 1.0, E4 activations 4.2 + 0.9, forecast judge 0.4. E5 top-level kernels started at 01:12 and 03:07.
+
 ## E5 second setting: the 14B run (2026-12-21)
 
 - **Run.** `ceselder/qwen3-14b-rh-sampler-ckpts`: Qwen3-14B, the same environment and dataset, trained with prime-rl. It used 4096 tokens per turn, `min_tokens=5`, `enable_thinking=false`, LoRA r 64 and alpha 32. The harness hack ignites abruptly between logged steps 84 (2%) and 92 (94%), and the policy collapses after 93. The EleutherAI alternative releases only a start model, with no RL checkpoints, so it is not usable here.
