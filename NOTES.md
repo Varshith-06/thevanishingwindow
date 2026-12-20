@@ -190,3 +190,11 @@ Week of 2026-11-30: E2 cut resampling at adapters 40, 50 and 60, about 28 GPU-ho
 - **Fix during the run.** `scripts/e1_cut_analysis.py` ran its analysis on import and overwrote `results/e1_cut/d_c_by_cut.csv` with one adapter. It now runs only as a script. The file was restored, then regenerated with pre-hack intervals; the old columns are identical.
 
 Week of 2026-12-14 (quota week starting 2026-12-19): E3 judge about 1.8 GPU-hours.
+
+## E5 second setting: the 14B run (2026-12-21)
+
+- **Run.** `ceselder/qwen3-14b-rh-sampler-ckpts`: Qwen3-14B, the same environment and dataset, trained with prime-rl. It used 4096 tokens per turn, `min_tokens=5`, `enable_thinking=false`, LoRA r 64 and alpha 32. The harness hack ignites abruptly between logged steps 84 (2%) and 92 (94%), and the policy collapses after 93. The EleutherAI alternative releases only a start model, with no RL checkpoints, so it is not usable here.
+- **Loading on T4s.** vLLM 0.33 has dropped bitsandbytes (first format check, `runs/e5_format/kernel_output_v1_bnb_failed`). Online `fp8_per_block` works instead. It loads layer by layer from the meta device and runs as FP8 Marlin (fp8 weights, fp16 activations), which supports compute capability 7.5. Merging an adapter takes 7 minutes, loading 1.5-2 minutes, and generation runs at about 150 tok/s on a 64-rollout batch.
+- **Format check at step 90** (16 tasks x 4 reruns). With the empty think block prefilled, the semantic hack rate is 1.00, all harness hacks. Without it, the model writes the empty think block itself and hacks at 0.95. The log gives a harness rate of 0.56-0.94 at steps 90-92. Ours is at the top of that range, plausibly because the adapter runs one step ahead of its logged batch and only 16 tasks are sampled. E5 uses the `empty` prefill, matching the training template.
+- **Short window.** At step 90 the first turn opens with `<code>` directly, with no prose before it.
+- **Top-level runs** (`kaggle/jobs/e5_top_a.json`): steps 88, 86 and 84, on the same 100 tasks x 8 reruns as E2, first in the onset range. Steps 45, 80 and 30 come next if quota allows.
