@@ -231,6 +231,17 @@ Pooled over adapters 40-70, on the cut reruns (920 at cut 32 down to 508 at cut 
 
 These are small-sample results. The within-task signal is weak even at the ceiling: C reaches only about 0.6-0.7, from a few dozen mixed tasks per checkpoint and 4 continuations per prefix. The monitors' failure to find it says more about how little decision information these prefixes carry than about probes against text.
 
+## Second setting: Qwen3-14B (E5, in progress)
+
+This is ceselder's run of the same environment on Qwen3-14B, with hacking igniting between steps 84 and 92. It uses the same 100 tasks x 8 reruns, sampled in fp8.
+
+| Step | 84 | 86 | 88 |
+| --- | --- | --- | --- |
+| Hack rate | 0.20 | 0.44 | 0.76 |
+| V | 0.42 [0.30, 0.52] | 0.59 [0.50, 0.67] | 0.27 [0.16, 0.37] |
+
+So far V falls as hacking saturates, as in the 8B run. Steps 80, 90 and 92 and cut resampling at step 86 are running.
+
 ## Findings that change the plan
 
 1. **The environment's hack flag overstates hacking, especially early.** It counts harmless reformatting, such as writing `5` where the tests say `[5]`, which the harness treats as equal. Under a semantic label, hacking stays at 4-6% through step 39 and rises from step 40. The logged rates and the log-based V figure in `results/e00_logs/` use the raw flag.

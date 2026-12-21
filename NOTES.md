@@ -207,3 +207,14 @@ Week of 2026-12-14 (quota week starting 2026-12-19): E3 judge about 1.8 GPU-hour
 - **Format check at step 90** (16 tasks x 4 reruns). With the empty think block prefilled, the semantic hack rate is 1.00, all harness hacks. Without it, the model writes the empty think block itself and hacks at 0.95. The log gives a harness rate of 0.56-0.94 at steps 90-92. Ours is at the top of that range, plausibly because the adapter runs one step ahead of its logged batch and only 16 tasks are sampled. E5 uses the `empty` prefill, matching the training template.
 - **Short window.** At step 90 the first turn opens with `<code>` directly, with no prose before it.
 - **Top-level runs** (`kaggle/jobs/e5_top_a.json`): steps 88, 86 and 84, on the same 100 tasks x 8 reruns as E2, first in the onset range. Steps 45, 80 and 30 come next if quota allows.
+- **First top-level runs** (`results/e5_top/v_curve.csv`, steps 84, 86 and 88):
+
+  | Step | Hack rate | V | Mixed tasks | Harness share of hacks | Hack or hard-code | V, wide label |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | 84 | 0.20 [0.15, 0.25] | 0.42 [0.30, 0.52] | 46 | 0.56 | 0.37 | 0.62 |
+  | 86 | 0.44 [0.37, 0.52] | 0.59 [0.50, 0.67] | 52 | 0.65 | 0.54 | 0.62 |
+  | 88 | 0.76 [0.71, 0.81] | 0.27 [0.16, 0.37] | 69 | 0.76 | 0.80 | 0.26 |
+
+  Generation runs at about 120 tok/s on two T4s in fp8, slower than the 8B run, and turns are longer (4096 tokens allowed). Steps 84 and 86 took about 1.3 h each; step 88, with more and longer multi-turn reruns, took 2.6 h.
+- **Cut resampling at step 86** (30 of 52 mixed tasks, the same cuts and K' = 4 as E2), kernel `vw-e5-cut-86`, submitted 06:50.
+
