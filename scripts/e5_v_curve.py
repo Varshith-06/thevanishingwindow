@@ -47,8 +47,8 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     rng = np.random.default_rng(0)
     rows = []
-    for path in sorted(glob.glob("runs/e5_top*/raw/e5_s*_top.jsonl.gz")):
-        step = int(re.search(r"_s(\d{4})_top", path).group(1))
+    paths = {int(re.search(r"_s(\d{4})_top", p).group(1)): p for p in sorted(glob.glob("runs/e5_top*/raw/e5_s*_top.jsonl.gz"))}
+    for step, path in sorted(paths.items()):
         g, gw, kinds, toks, turns = defaultdict(list), defaultdict(list), Counter(), [], []
         with gzip.open(path, "rt", encoding="utf8") as f:
             f.readline()
