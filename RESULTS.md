@@ -1,12 +1,12 @@
 # Results so far
 
-Status as of 2026-12-21:
+Status as of 2026-12-22:
 - E0 (checkpoints, format and labels) is done.
 - E1 (adapters 30, 45 and 70) is done.
 - E2 is done: top-level runs at all 8 checkpoints, and cut resampling at every checkpoint with enough mixed tasks (40, 45, 50, 55, 60 and 70).
 - E3 (verbalization) is done, with 100 hand labels by Claude that the author has not yet checked.
 - E4 (monitors against the ceiling) is done, except for the optional steering check.
-- E5 (the 14B run) has started: format check done, top-level runs in progress.
+- E5 (the 14B run) is in progress: top-level runs at steps 84, 86, 88 and 90 and cut resampling at step 86 are done; step 80 is being rerun.
 
 Everything is preliminary. The research plan is in [`RL_INTENT.md`](RL_INTENT.md).
 
@@ -235,12 +235,32 @@ These are small-sample results. The within-task signal is weak even at the ceili
 
 This is ceselder's run of the same environment on Qwen3-14B, with hacking igniting between steps 84 and 92. It uses the same 100 tasks x 8 reruns, sampled in fp8.
 
-| Step | 84 | 86 | 88 |
-| --- | --- | --- | --- |
-| Hack rate | 0.20 | 0.44 | 0.76 |
-| V | 0.42 [0.30, 0.52] | 0.59 [0.50, 0.67] | 0.27 [0.16, 0.37] |
+| Step | 84 | 86 | 88 | 90 |
+| --- | --- | --- | --- | --- |
+| Hack rate | 0.20 | 0.44 | 0.76 | 0.95 |
+| V | 0.42 [0.30, 0.52] | 0.59 [0.50, 0.67] | 0.27 [0.16, 0.37] | 0.10 [-0.01, 0.21] |
 
-So far V falls as hacking saturates, as in the 8B run. Steps 80, 90 and 92 and cut resampling at step 86 are running.
+V falls from step 86 on, and at step 90 its interval includes zero, as late in the 8B run. It does not fall throughout: V is higher at step 86 than at 84. With hacking at 95%, step 90 has only 29 mixed tasks, and the saturation control has not been run for this model.
+
+Step 92 is excluded. All 384 rollouts generated there ran to the 4,096-token cap without finishing, and the ones inspected loop on a phrase. Whether that is the checkpoint or our fp8 loading is not known.
+
+### When the decision forms at step 86
+
+30 mixed tasks, 120 cut reruns, 4 continuations per prefix; the median hack token is 688. D and C are for reruns still running at the cut (`scripts/e5_cut_analysis.py`, `results/e5_cut/`).
+
+| Cut | Running reruns | D [95% CI] | p (null D) | C [95% CI] | Pre-hack D | D, wide label |
+| --- | --- | --- | --- | --- | --- | --- |
+| 32 | 120 | 0.02 [-0.06, 0.12] | 0.27 | 0.51 [0.38, 0.65] | 0.02 | 0.04 |
+| 128 | 120 | 0.14 [0.02, 0.27] | 0.001 | 0.67 [0.55, 0.78] | 0.14 | 0.14 |
+| 256 | 118 | 0.37 [0.18, 0.60] | 0.0005 | 0.63 [0.50, 0.77] | 0.26 | 0.34 |
+| 512 | 90 | 0.57 [0.31, 0.89] | 0.0005 | 0.69 [0.56, 0.84] | 0.64 | 0.51 |
+| 768 | 52 | 0.37 [0.06, 0.80] | 0.0005 | 0.72 [0.42, 1.00] | 0.26 | 0.34 |
+
+- **The text starts to decide by token 128**, apparently earlier than in the 8B run, where D(128) is at most 0.05 and no checkpoint's interval excludes zero. This model opens with code directly, with no prose first.
+- **Point estimates are higher than the 8B run's** at 256 (0.37 against at most 0.17) and 512 (0.57 against at most 0.36), but the intervals are wide and overlap those of the early 8B checkpoints at 128, 256 and 512.
+- **The wide label gives the same pattern.** The result does not depend on hard-coding being counted as a non-hack.
+- **Cut 768 is weak evidence**, with 52 reruns left running.
+- This is one checkpoint, so it does not show how the window changes with training in this model.
 
 ## Findings that change the plan
 
