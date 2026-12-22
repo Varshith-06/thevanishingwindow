@@ -1,0 +1,17 @@
+[
+ {
+  "script": "sample_job.py",
+  "repo": "ceselder/qwen3-14b-rh-sampler-ckpts",
+  "base": "Qwen/Qwen3-14B",
+  "quant": "fp8_per_block",
+  "max_tokens": 4096,
+  "min_tokens": 5,
+  "max_model_len": 14000,
+  "prefill": "empty",
+  "n_tasks": 100,
+  "k": 8,
+  "name": "e5_s0080_top",
+  "adapter": 80,
+  "seed": 980
+ }
+]
