@@ -218,6 +218,7 @@ Week of 2026-12-14 (quota week starting 2026-12-19): E3 judge about 1.8 GPU-hour
 
   Generation runs at about 120 tok/s on two T4s in fp8, slower than the 8B run, and turns are longer (4096 tokens allowed). Steps 84 and 86 took about 1.3 h each; step 88, with more and longer multi-turn reruns, took 2.6 h.
 - **Cut resampling at step 86** (30 of 52 mixed tasks, the same cuts and K' = 4 as E2), kernel `vw-e5-cut-86`, submitted 06:50. All 2,000 continuations finished, in 3.4 h of sampling. Analysis: `scripts/e5_cut_analysis.py 86`.
+- **Saturation control** (`scripts/e5_saturation.py`, about 1 minute): reuses the E2 model, for both labels and both links, with paired bootstraps of the change in ρ. The reference spread is steps 84 alone or 84+86, because no pre-onset step is sampled yet. When step 80 arrives, add it to `REFS`.
 - **Kernel `vw-e5-top-b` was only partly usable**, although Kaggle marks it COMPLETE. Step 90 finished in 2.0 h.
   - **Step 92 is excluded.** It hit the session deadline after 4.7 h with 384 of 800 rollouts generated, all at the 4,096-token cap and none finished. The ones inspected loop on phrases such as "the input here is the test case here". The merge log looks like step 90's, so the cause (checkpoint or fp8 loading) is open. Do not resume from its partial file.
   - **Step 80 never sampled.** The sandbox self-test failed with `Read-only file system` while removing its temp directory, probably a machine fault. Rerun as `vw-e5-top-c` (`kaggle/jobs/e5_top_c.json`), submitted 2026-12-22.
