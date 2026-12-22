@@ -98,6 +98,8 @@ Beyond the four papers above, the closest work supplies the method, the material
 | [Predicting when RL breaks CoT monitorability](https://deepmindsafetyresearch.medium.com/predicting-when-rl-training-breaks-chain-of-thought-monitorability-10642d9dddb2) (2026) | Rewards in conflict with a monitor predict obfuscated reasoning. | Here there is no monitor in the loop: any closing window comes from RL alone |
 | [Ctrl-Z](https://arxiv.org/abs/2504.10374) (2025) | Resampling suspicious steps is an effective control protocol. | What a still-open window would let you do |
 | [From Probe Scores to Alarm Policies](https://arxiv.org/pdf/2610.04575) (Oct 2026) | High-AUROC activation monitors can fail at a fixed false-alarm budget. | Report recall at fixed false-alarm rates, not only AUROC |
+| [Wrong the Same Way](https://arxiv.org/html/2611.13218) (Nov 2026) | In a toy arithmetic model small enough to enumerate, parameter sharing across prompts amplifies hacks that most prompts accept and suppresses hacks that few accept. | Possible mechanism for V falling as hacking spreads across tasks; it does not measure V or where the decision forms |
+| [Resampling comment on the character-training post](https://www.lesswrong.com/posts/2maYXkEgnfJHPAkxh/character-training-can-mitigate-reward-hacking-but-can-also) (2026) | Six early hacks (training steps 0-3) resampled from cut points: about 2.3% of continuations hack at every cut before the hack turn (14 of 596), so the decision looks late, at or near that turn. | Closest resampling of RL-time hacks; six rollouts, no split between task and generation, no trend over training. Known only from a summary of the comment: check the original before citing |
 
 ## Experimental setup
 
@@ -275,7 +277,7 @@ Six outputs, the first due in week 2.
 - [HackTrace: Behavior-Supervised Detection of Reward Hacking](https://arxiv.org/html/2610.03055) (Jiang et al., Oct 2026)
 - [Monitoring Reasoning Models for Misbehavior and the Risks of Promoting Obfuscation](https://arxiv.org/pdf/2503.11926) (Baker et al., 2025)
 - [Reward Misspecification Degrades Chain-of-Thought Monitorability](https://www.alphaxiv.org/abs/2610.reward-misspecification-degrades-cot-monitorability) (Oct 2026)
-- [Character training can mitigate reward hacking, but can also make it harder to detect](https://www.lesswrong.com/posts/2maYXkEgnfJHPAkxh/character-training-can-mitigate-reward-hacking-but-can-also) (LessWrong, 2026)
+- [Character training can mitigate reward hacking, but can also make it harder to detect](https://www.lesswrong.com/posts/2maYXkEgnfJHPAkxh/character-training-can-mitigate-reward-hacking-but-can-also) (LessWrong, 2026); also the resampling experiment in its comments
 - [Thought Anchors: Which LLM Reasoning Steps Matter?](https://arxiv.org/html/2506.19143v4) (Bogdan et al., 2025)
 - [Are language models aware of the road not taken?](https://arxiv.org/pdf/2511.04527) (2025)
 - [Math-Shepherd](https://arxiv.org/abs/2312.08935) (Wang et al., 2023)
@@ -286,6 +288,7 @@ Six outputs, the first due in week 2.
 - [Predicting When RL Training Breaks Chain-of-Thought Monitorability](https://deepmindsafetyresearch.medium.com/predicting-when-rl-training-breaks-chain-of-thought-monitorability-10642d9dddb2) (Google DeepMind, 2026)
 - [Ctrl-Z: Controlling AI Agents via Resampling](https://arxiv.org/abs/2504.10374) (Bhatt et al., 2025)
 - [From Probe Scores to Alarm Policies](https://arxiv.org/pdf/2610.04575) (Oct 2026)
+- [Wrong the Same Way: Cross-Prompt Sharing Both Suppresses and Amplifies Reward Hacking in RLVR](https://arxiv.org/html/2611.13218) (Li et al., Nov 2026)
 - Checkpoints: [ceselder Qwen3-14B reward-hacking run](https://huggingface.co/ceselder/qwen3-14b-rh-sampler-ckpts) and [multi-environment run](https://huggingface.co/ceselder/qwen3-14b-amber-multienv)
 - Compute: [free cloud GPU overview](https://aimultiple.com/free-cloud-gpu), [free GPU status, September 2026](https://gpuperhour.com/blog/free-cloud-gpus-and-credits), [TPU Research Cloud](https://sites.research.google/trc/about/)
 - Venues: [ICLR 2027 workshop guide](https://iclr.cc/Conferences/2027/WorkshopGuidelines), [NeurIPS 2027 projected dates](https://www.opencurious.com/ai-conference-deadlines/neurips-2027), [ICML 2027 projected dates](https://www.opencurious.com/ai-conference-deadlines/icml-2027), [NeurIPS workshop guidance](https://blog.neurips.cc/?p=933), [workshop vs. main-track value](https://dev.manifund.org/NeelNanda)
