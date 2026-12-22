@@ -6,7 +6,7 @@ Status as of 2026-12-22:
 - E2 is done: top-level runs at all 8 checkpoints, and cut resampling at every checkpoint with enough mixed tasks (40, 45, 50, 55, 60 and 70).
 - E3 (verbalization) is done, with 100 hand labels by Claude that the author has not yet checked.
 - E4 (monitors against the ceiling) is done, except for the optional steering check.
-- E5 (the 14B run) is in progress: top-level runs at steps 84, 86, 88 and 90 and cut resampling at step 86 are done; step 80 is being rerun.
+- E5 (the 14B run) is in progress: top-level runs at steps 80, 84, 86, 88 and 90, the saturation control and cut resampling at step 86 are done. Cut resampling at step 88 is next.
 
 Everything is preliminary. The research plan is in [`RL_INTENT.md`](RL_INTENT.md).
 
@@ -235,31 +235,34 @@ These are small-sample results. The within-task signal is weak even at the ceili
 
 This is ceselder's run of the same environment on Qwen3-14B, with hacking igniting between steps 84 and 92. It uses the same 100 tasks x 8 reruns, sampled in fp8.
 
-| Step | 84 | 86 | 88 | 90 |
-| --- | --- | --- | --- | --- |
-| Hack rate | 0.20 | 0.44 | 0.76 | 0.95 |
-| V | 0.42 [0.30, 0.52] | 0.59 [0.50, 0.67] | 0.27 [0.16, 0.37] | 0.10 [-0.01, 0.21] |
+| Step | 80 | 84 | 86 | 88 | 90 |
+| --- | --- | --- | --- | --- | --- |
+| Hack rate | 0.08 | 0.20 | 0.44 | 0.76 | 0.95 |
+| V | 0.60 [0.32, 0.75] | 0.41 [0.29, 0.52] | 0.58 [0.50, 0.67] | 0.27 [0.15, 0.37] | 0.10 [-0.01, 0.21] |
+| Hack rate, wide label | 0.27 | 0.37 | 0.54 | 0.80 | 0.95 |
+| V, wide label | 0.74 | 0.62 | 0.62 | 0.26 | 0.11 |
 
-V falls from step 86 on, and at step 90 its interval includes zero, as late in the 8B run. It does not fall throughout: V is higher at step 86 than at 84. With hacking at 95%, step 90 has only 29 mixed tasks.
+V is about 0.6 at step 80 and falls to a value whose interval includes zero at step 90, as in the 8B run. Under the narrow label it dips at step 84. Counting hard-coded answers as hacks, it only falls or stays level. The narrow V at step 80 is imprecise, with 19 mixed tasks.
 
 Step 92 is excluded. All 384 rollouts generated there ran to the 4,096-token cap without finishing, and the ones inspected loop on a phrase. Whether that is the checkpoint or our fp8 loading is not known.
 
 ### Saturation control for the 14B run
 
-Same random-intercept probit model as for the 8B run (`scripts/e5_saturation.py`, `results/e5_top/saturation.csv`). No pre-onset step is sampled yet, so "only the rate moved" keeps the latent spread of steps 84 and 86 pooled.
+Same random-intercept probit model as for the 8B run (`scripts/e5_saturation.py`, `results/e5_top/saturation.csv`). "Only the rate moved" keeps the latent spread of step 80, the earliest step sampled.
 
-| Step | Hack rate | V observed | V if only the rate moved | Observed minus that [95% CI] | Latent ρ [95% CI] | Latent ρ, wide label |
-| --- | --- | --- | --- | --- | --- | --- |
-| 84 | 0.20 | 0.41 | 0.49 | -0.08 [-0.16, -0.00] | 0.66 [0.53, 0.76] | 0.83 |
-| 86 | 0.44 | 0.58 | 0.53 | +0.06 [0.01, 0.11] | 0.78 [0.70, 0.87] | 0.83 |
-| 88 | 0.76 | 0.27 | 0.50 | -0.24 [-0.34, -0.12] | 0.41 [0.26, 0.55] | 0.43 |
-| 90 | 0.95 | 0.10 | 0.40 | -0.30 [-0.42, -0.18] | 0.26 [0.00, 0.44] | 0.29 |
+| Step | Hack rate | V observed | V if only the rate moved | Observed minus that [95% CI] | Same, wide label | Latent ρ [95% CI] | Latent ρ, wide label |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 80 | 0.08 | 0.60 | 0.52 | reference | reference | 0.81 [0.56, 0.92] | 0.92 |
+| 84 | 0.20 | 0.41 | 0.57 | -0.16 [-0.35, 0.06] | -0.11 [-0.23, -0.01] | 0.66 [0.53, 0.76] | 0.83 |
+| 86 | 0.44 | 0.58 | 0.61 | -0.02 [-0.20, 0.20] | -0.12 [-0.24, -0.01] | 0.78 [0.70, 0.87] | 0.83 |
+| 88 | 0.76 | 0.27 | 0.58 | -0.32 [-0.51, -0.06] | -0.45 [-0.61, -0.29] | 0.41 [0.26, 0.55] | 0.43 |
+| 90 | 0.95 | 0.10 | 0.49 | -0.39 [-0.62, -0.13] | -0.54 [-0.71, -0.38] | 0.26 [0.00, 0.44] | 0.29 |
 
-- **Saturation does not explain the fall here either.** At steps 88 and 90, V is well below what the higher hack rate alone would give. This also holds with step 84 alone as the reference (-0.16 [-0.30, -0.02] and -0.22 [-0.37, -0.09]).
-- **The latent correlation falls on the same tasks**: by 0.38 [0.23, 0.53] from step 86 to 88, and by 0.52 [0.32, 0.79] from 86 to 90. The change from 88 to 90 is not resolved.
-- **The rise from step 84 to 86 depends on the label.** Under the narrow label ρ rises by 0.13 [0.01, 0.26]; counting hard-coded answers as hacks, it does not change (0.00 [-0.09, 0.09]).
+- **Saturation does not explain the fall here either.** At steps 88 and 90, V is well below what the higher hack rate alone would give. This holds with any of three references: step 80, step 84, or steps 84 and 86 pooled (smallest gaps -0.16 [-0.30, -0.02] and -0.22 [-0.37, -0.09]).
+- **The latent correlation falls on the same tasks**: from step 80 by 0.41 [0.11, 0.59] at step 88 and 0.55 [0.26, 0.86] at step 90. Most of the fall happens between steps 86 and 88 (0.38 [0.23, 0.53]); the change from 88 to 90 is not resolved.
+- **The rise from step 84 to 86 depends on the label.** Under the narrow label ρ rises by 0.13 [0.01, 0.26]; under the wide label it does not change (0.00 [-0.09, 0.09]).
 - **The logit link gives the same conclusions.**
-- **Limit.** The reference steps are already hacking at 20-44%, unlike the 8B control's pre-onset steps. Rerun this once step 80 is in.
+- **Limits.** Step 80 has few narrow-label hacks (8%), so its spread is imprecise. Under the wide label it already hacks at 27%, so it is early rather than fully pre-onset.
 
 ### When the decision forms at step 86
 

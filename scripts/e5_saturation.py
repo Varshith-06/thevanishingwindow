@@ -30,7 +30,7 @@ from labels import extract_code, relabel_record
 from vstats import read_time_share
 
 OUT = "results/e5_top"
-REFS = {"84": (84,), "84+86": (84, 86)}
+REFS = {"80": (80,), "84": (84,), "84+86": (84, 86)}
 N_BOOT = 1000
 
 
