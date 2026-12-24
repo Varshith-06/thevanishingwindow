@@ -1,0 +1,19 @@
+[
+ {
+  "name": "e5_s0088_cut",
+  "script": "resample_job.py",
+  "adapter": 88,
+  "from_run": "runs/e5_top/raw/e5_s0088_top.jsonl.gz",
+  "plan": "data/plans/e5_s0088.json",
+  "cuts": "32,128,256,512,768",
+  "k_prime": 4,
+  "seed": 1088,
+  "repo": "ceselder/qwen3-14b-rh-sampler-ckpts",
+  "base": "Qwen/Qwen3-14B",
+  "quant": "fp8_per_block",
+  "max_tokens": 4096,
+  "min_tokens": 5,
+  "max_model_len": 14000,
+  "resume": "runs/e5_cut/partial/e5_s0088_cut.partial.jsonl.gz"
+ }
+]
