@@ -6,7 +6,7 @@ Status as of 2026-12-26:
 - E2 is done: top-level runs at all 8 checkpoints, and cut resampling at every checkpoint with enough mixed tasks (40, 45, 50, 55, 60 and 70).
 - E3 (verbalization) is done, with 100 hand labels by Claude that the author has not yet checked.
 - E4 (monitors against the ceiling) is done, except for the optional steering check.
-- E5 (the 14B run) is in progress: top-level runs at steps 80, 84, 86, 88 and 90, the saturation control and cut resampling at steps 86 and 88 are done. Cut resampling at step 84 is running.
+- E5 (the 14B run) is in progress: top-level runs at steps 80, 84, 86, 88 and 90, the saturation control and cut resampling at steps 84, 86 and 88 are done. Cuts placed relative to the start of the code are running for the 8B model.
 
 Everything is preliminary. The research plan is in [`RL_INTENT.md`](RL_INTENT.md).
 
@@ -20,7 +20,7 @@ The text takes up part of what the task no longer decides. Among reruns still be
 
 What does shrink is the early part of the window. D(256) falls from 0.14-0.17 at adapters 40-45 to 0.05 at 60 and 0.00 at 70. Early in hacking, the text starts to decide before the code. Late in hacking, it decides only once the code is being written, close to the hack.
 
-This fading does not appear in the 14B run so far (E5). At step 88, with a hack rate of 0.76, D(256) is still 0.53 [0.28, 0.81]. The fall in V does appear there, so it is the more general of the two findings.
+This fading does not appear in the 14B run (E5). There D(256) is 0.24, 0.37 and 0.53 at steps 84, 86 and 88, as the hack rate goes from 0.20 to 0.76. The rise itself is not resolved (+0.29 [-0.01, 0.59]). The fall in V does appear there, so it is the more general of the two findings.
 
 No monitor tested reads this window yet (E4). From token 256 on, the prefix carries a modest within-task signal (ceiling 0.60-0.66). Activation probes, TF-IDF and a zero-shot judge all score near 0.5 on it, so activations do no better than text.
 
@@ -301,7 +301,32 @@ As in the step 86 table, p tests D over all reruns, including those that ended b
 - **The difference from the 8B run is resolved at 256 tokens** (`scripts/e5_cut_compare.py`, `results/e5_cut/d_differences.csv`). D(256) at step 88 exceeds adapter 60's by 0.48 [0.21, 0.75] and adapter 70's by 0.52 [0.25, 0.81]. The gap remains on reruns that have not yet hacked (0.41 [0.17, 0.64] and 0.49 [0.26, 0.71]), so it is not only that hacks come sooner here.
 - **Whether the window changes from step 86 to 88 is not resolved.** The change in D(256) is +0.16 [-0.18, 0.51], and in D(512) -0.21 [-0.63, 0.21].
 - **Part of the gap may be format.** The 14B model opens with code, while the 8B model writes prose first, so a fixed token count reaches further into the 14B model's solution. Cuts placed relative to the start of the code would test this.
-- **The fall in V replicates across the two models; the fading of the early window so far does not.** Step 84 is being sampled, which will add an earlier point.
+- **The fall in V replicates across the two models; the fading of the early window does not.**
+
+### When the decision forms at step 84, and across steps
+
+30 of 46 mixed tasks, 120 cut reruns, all 2,080 continuations finished. The median hack token is 611, with quartiles 281 and 971. Columns are as for step 86.
+
+| Cut | Running reruns | D [95% CI] | p (null D) | C [95% CI] | Pre-hack D | D, wide label |
+| --- | --- | --- | --- | --- | --- | --- |
+| 32 | 120 | 0.00 [-0.08, 0.09] | 0.48 | 0.41 [0.30, 0.52] | 0.00 | 0.07 |
+| 128 | 120 | 0.09 [0.00, 0.19] | 0.017 | 0.61 [0.50, 0.73] | 0.09 | 0.13 |
+| 256 | 120 | 0.24 [0.10, 0.41] | 0.0005 | 0.71 [0.59, 0.83] | 0.20 | 0.25 |
+| 512 | 96 | 0.08 [-0.02, 0.18] | 0.0005 | 0.59 [0.45, 0.73] | 0.07 | 0.14 |
+| 768 | 64 | 0.34 [0.09, 0.67] | 0.003 | 0.70 [0.50, 0.88] | 0.25 | 0.39 |
+
+p again covers all reruns. At 512 the interval for running reruns includes zero.
+
+| Step | Hack rate | V | D(128) | D(256) | D(512) |
+| --- | --- | --- | --- | --- | --- |
+| 84 | 0.20 | 0.41 | 0.09 | 0.24 | 0.08 |
+| 86 | 0.44 | 0.58 | 0.14 | 0.37 | 0.57 |
+| 88 | 0.76 | 0.27 | 0.18 | 0.53 | 0.36 |
+
+- **The early window does not narrow as hacking takes hold in this model.** Point estimates of D(128) and D(256) rise at each step, the opposite direction to the 8B run.
+- **The rise is not resolved.** From step 84 to 88, D(256) changes by +0.29 [-0.01, 0.59], or +0.26 [-0.01, 0.52] on reruns that have not yet hacked. Three checkpoints of 30 tasks each cannot settle a trend.
+- **D(512) has no order across steps.** It is low at step 84 and highest at step 86 (difference 0.49 [0.20, 0.81]). Why step 84 dips at 512 is not known, and later cuts keep fewer reruns.
+- **At step 84, before most of the change, D(256) is close to the early 8B checkpoints'**: 0.24 against 0.13 at adapter 40 and 0.17 at adapter 45, with differences that include zero. The two models separate later in training.
 
 ## Findings that change the plan
 
