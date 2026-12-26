@@ -1,0 +1,5 @@
+[
+ {"name": "e2_a0060_codecut", "script": "resample_job.py", "adapter": 60, "from_run": "runs/e2_top/raw/e2_a0060_top.jsonl.gz", "plan": "data/plans/e2_a0060.json", "cuts": "0,128,256,512", "cuts_from": "code", "k_prime": 4, "seed": 1160},
+ {"name": "e2_a0070_codecut", "script": "resample_job.py", "adapter": 70, "from_run": "runs/e1_top/raw/e1_a0070_top.jsonl.gz", "plan": "data/plans/e1_a0070.json", "cuts": "0,128,256,512", "cuts_from": "code", "k_prime": 4, "seed": 1170},
+ {"name": "e2_a0045_codecut", "script": "resample_job.py", "adapter": 45, "from_run": "runs/e1_top/raw/e1_a0045_top.jsonl.gz", "plan": "data/plans/e1_a0045.json", "cuts": "0,128,256,512", "cuts_from": "code", "k_prime": 4, "seed": 1145}
+]

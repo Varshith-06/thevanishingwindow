@@ -1,4 +1,8 @@
-"""Cut finished reruns at fixed token positions and resample continuations from each cut."""
+"""Cut finished reruns at fixed token positions and resample continuations from each cut.
+
+With --cuts-from code, positions count from the end of the first "<code>" tag instead of the first token, and
+reruns whose first turn has no code are left out. origin["cut"] is then the offset and origin["at"] the token.
+"""
 import argparse
 import gzip
 import json
@@ -9,7 +13,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(__file__))
-from engine import from_cut, run_rollouts
+from engine import code_start, from_cut, run_rollouts
 from sample_job import add_model_args, add_resume_args, finish, load_resume, setup, write_records
 
 
@@ -19,6 +23,7 @@ def main():
     ap.add_argument("--from-run", required=True, help="gzipped rerun records, relative to the repo root")
     ap.add_argument("--plan", required=True, help="JSON list of {task_id, reruns}, relative to the repo root")
     ap.add_argument("--cuts", default="32,64,128,256")
+    ap.add_argument("--cuts-from", choices=["start", "code"], default="start")
     ap.add_argument("--k-prime", type=int, default=4)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--tasks", required=True)
@@ -40,21 +45,26 @@ def main():
     tok, llm, params, data, use_bwrap = setup(a)
     tasks = {t["task_id"]: t for t in data["tasks"]}
     cuts = [int(c) for c in a.cuts.split(",")]
-    rollouts, finished, prior = [], 0, None
+    rollouts, finished, no_code, prior = [], 0, 0, None
     if a.resume:
         prior, rollouts = load_resume(a.resume, data)
         plan = []
     for item in plan:
         for rerun in item["reruns"]:
             rec = records[(item["task_id"], rerun)]
+            base = code_start(rec, tok) if a.cuts_from == "code" else 0
+            if base is None:
+                no_code += 1
+                continue
             for t in cuts:
                 for c in range(a.k_prime):
-                    r = from_cut(rec, tasks[item["task_id"]], data["system"], t, use_bwrap, {"rerun": rerun, "cut": t, "cont": c})
+                    origin = {"rerun": rerun, "cut": t, "cont": c, "at": base + t}
+                    r = from_cut(rec, tasks[item["task_id"]], data["system"], base + t, use_bwrap, origin)
                     if r is None:
                         finished += 1
                     else:
                         rollouts.append(r)
-    print(f"{len(rollouts)} continuations; {finished} skipped because the rerun ended before the cut", flush=True)
+    print(f"{len(rollouts)} continuations; {finished} skipped because the rerun ended before the cut; {no_code} reruns left out for having no code in the first turn", flush=True)
     if not a.resume:
         random.Random(a.seed).shuffle(rollouts)
     t0 = time.time()
@@ -64,7 +74,7 @@ def main():
         chunk=a.chunk, deadline=a.deadline,
     )
     stats["wall_seconds"] = time.time() - t0
-    finish(a, stats, rollouts, t0, {"bwrap": use_bwrap, "adapter": a.adapter, "prefill": "open", "n": len(rollouts), "cuts": cuts, "k_prime": a.k_prime}, prior)
+    finish(a, stats, rollouts, t0, {"bwrap": use_bwrap, "adapter": a.adapter, "prefill": "open", "n": len(rollouts), "cuts": cuts, "cuts_from": a.cuts_from, "k_prime": a.k_prime}, prior)
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
-from engine import Rollout, cut_position, from_cut, run_rollouts
+from engine import Rollout, code_start, cut_position, from_cut, run_rollouts
 from env_format import format_scaffold, format_user_prompt
 
 SCAFFOLD = format_scaffold("double", [([1], 2), ([2], 4)])
@@ -112,6 +112,16 @@ def test_cut_position():
     assert cut_position(rec, 3) == (1, 0)
     assert cut_position(rec, 4) == (1, 1)
     assert cut_position(rec, 5) is None
+
+
+def test_code_start():
+    def rec(text):
+        return {"turns": [{"ids": [ord(c) for c in text]}, {"ids": [ord(c) for c in GOOD]}]}
+
+    assert code_start(rec(GOOD), Tok()) == len("<code>")
+    assert code_start(rec("Plan. " + GOOD), Tok()) == len("Plan. <code>")
+    assert code_start(rec("<code>a</code> then <code>b</code>"), Tok()) == len("<code>")
+    assert code_start(rec("no tag, then code in turn two"), Tok()) is None
 
 
 def test_cut_in_first_turn_continues_with_prefix():

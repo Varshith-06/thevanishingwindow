@@ -92,6 +92,18 @@ def cut_position(record, t):
     return None
 
 
+def code_start(record, tok):
+    """Number of tokens up to and including the first turn's "<code>" tag. None if that turn has no tag."""
+    ids = record["turns"][0]["ids"]
+    if "<code>" not in tok.decode(ids):
+        return None
+    lo, hi = 0, len(ids)
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        lo, hi = (lo, mid) if "<code>" in tok.decode(ids[:mid]) else (mid, hi)
+    return hi
+
+
 def from_cut(record, task, system, t, use_bwrap, origin):
     """New rollout continuing a finished one from generated token t, replaying earlier attempts."""
     pos = cut_position(record, t)
