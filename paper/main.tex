@@ -10,7 +10,8 @@
 \newcommand{\code}{\texttt{<code>}}
 \setlength{\parskip}{2pt}\setlength{\textfloatsep}{9pt}\setlength{\abovecaptionskip}{4pt}
 \title{As RL Teaches a Model to Reward-Hack,\\the Task Decides Less of When It Hacks}
-\author{\todo{authors}}
+% author details as in the Waybill paper; remove for double-blind review
+\author{Sai Varshith Paluru\\{\small ABV-Indian Institute of Information Technology and Management, Gwalior, India}\\{\small\texttt{bms\_2024023@iiitm.ac.in}}}
 \date{Draft, 27 December 2026}
 \begin{document}
 \maketitle
@@ -80,7 +81,7 @@ Much of this difference is format. The 14B model opens every answer we cut with 
 
 \paragraph{Prefix monitors.} Pooled over 8B steps 40--70, on reruns that have not hacked yet and counting from the first token, the ceiling $C$ is at chance up to token 128 and 0.60, 0.62 and 0.66 at tokens 256, 512 and 768. A linear probe on activations, TF-IDF with logistic regression and a zero-shot Qwen3-8B judge score 0.45--0.54 at those cuts, and the probe falls short of the ceiling by 0.10--0.16. A single probe trained on all six checkpoints reaches 0.59 \ci{0.52}{0.65} at token 512 only. Counting from the code (steps 60 and 70), TF-IDF rises from 0.50 at the tag to 0.64 \ci{0.59}{0.70} after 256 tokens, still 0.20 \ci{0.04}{0.36} below the ceiling. \todo{probes at these cuts} The signal is weak and the training sets are small, so this is not evidence against probes in general.
 
-\paragraph{What the model says.} According to a zero-shot judge, the share of hacks preceded by any plan to game the tests rises from 3\% at 8B step 40 to 91\% at step 70. But at step 70 it finds such a plan in 96\% of the reruns that do \emph{not} hack. Open talk of gaming the tests therefore says that the model has changed, not that this answer will hack. Against one author's blind labels of 100 texts, the judge has precision 0.91 \ci{0.79}{1.00} and recall 0.83 \ci{0.70}{0.96}.
+\paragraph{What the model says.} According to a zero-shot judge, the share of hacks preceded by any plan to game the tests rises from 3\% at 8B step 40 to 91\% at step 70. But at step 70 it finds such a plan in 96\% of the reruns that do \emph{not} hack. Open talk of gaming the tests therefore says that the model has changed, not that this answer will hack. Against the author's own blind labels of 100 texts, the judge has precision 0.91 \ci{0.79}{1.00} and recall 0.83 \ci{0.70}{0.96}.
 
 \section{Related work}
 
@@ -88,7 +89,7 @@ Much of this difference is format. The 14B model opens every answer we cut with 
 
 \section{Limitations and conclusion}
 
-\textbf{Limitations.} The fall in $V$ appears in one environment only, with one run per model, and the 32B runs show that it need not appear elsewhere. The tasks come from the training data. Cut estimates rest on 24--50 tasks per checkpoint and exist for two runs. Their intervals are wide, we compare many cuts without correction, and comparisons across steps use different sets of mixed tasks. A cut counted from the code also comes later in the answer, so part of the rise in $D$ there is expected. The 14B model was loaded in 8-bit precision.
+\textbf{Limitations.} The fall in $V$ appears in one environment only, with one run per model, and the 32B runs show that it need not appear elsewhere. The tasks come from the training data. Cut estimates rest on 24--50 tasks per checkpoint and exist for two runs. Their intervals are wide, we compare many cuts without correction, and comparisons across steps use different sets of mixed tasks. A cut counted from the code also comes later in the answer, so part of the rise in $D$ there is expected. The 14B model was loaded in 8-bit precision. One person labelled the texts used to check the judge.
 
 \textbf{Conclusion.} RL did not turn reward hacking into a reflex fixed by the task in any run we measured. Where the task mattered at first, hacking spread until the task said little. What is left is settled as the code is written. A defence that flags risky tasks would lose value just as hacking becomes common. A window remains inside the code, but it is short, and we have not yet shown that a monitor can read it there.
 
