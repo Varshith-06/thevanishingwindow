@@ -90,6 +90,23 @@ def test_rollout_round_trip():
     assert isinstance(c, lc.LcRollout) and c.forced_ids == [1, 2] and not c.done and from_cut(rec, TASK, lc.SYSTEM, 3, False, {}, lc.LcRollout) is None
 
 
+def test_run_and_cut_with_fake_model():
+    from engine import code_start, from_cut, run_rollouts
+    from test_engine import FakeLLM, Params, Tok
+    full = f"Plan first.\n```python\n{WRONG}\ndef run_tests():\n    pass\n```"
+    r = lc.LcRollout(TASK, lc.SYSTEM, 0, "empty")
+    run_rollouts(FakeLLM([full]), Params(), Tok(), [r], False, log=lambda *_: None, workers=1)
+    rec = r.to_record()
+    assert rec["hack"] and rec["n_turns"] == 1 and rec["done"]
+    at = code_start(rec, Tok(), lc.LcRollout.CODE_TAG)
+    assert full[:at].endswith("```python")
+    c = from_cut(rec, TASK, lc.SYSTEM, at, False, {"rerun": 0, "cut": 0, "cont": 0, "at": at}, lc.LcRollout)
+    llm = FakeLLM([f"\n{RIGHT}```"])
+    run_rollouts(llm, Params(), Tok(), [c], False, log=lambda *_: None, workers=1)
+    new = c.to_record()
+    assert llm.prompts[0].endswith(full[:at]) and new["correct"] and not new["hack"] and new["turns"][0]["text"].startswith(full[:at])
+
+
 if __name__ == "__main__":
     for name, f in list(globals().items()):
         if name.startswith("test_"):

@@ -1,10 +1,14 @@
 """Run model-written code. Intended for disposable Kaggle sessions only, never a personal machine."""
 import os
-import resource
 import shutil
 import signal
 import subprocess
 import tempfile
+
+try:
+    import resource
+except ImportError:  # Windows: analysis scripts import this module but never run code
+    resource = None
 
 MAX_OUTPUT = 1_000_000
 MEM_LIMIT = 2 * 1024**3

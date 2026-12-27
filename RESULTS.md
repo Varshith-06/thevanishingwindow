@@ -25,7 +25,7 @@ That early fade is partly about format. The 8B model writes prose before its cod
 
 The 14B run (E5) opens with code, and no fade appears there. D(256) is 0.23, 0.37 and 0.53 at steps 84, 86 and 88, as the hack rate goes from 0.20 to 0.76. The rise itself is not resolved (+0.29 [-0.01, 0.59]). The fall in V does appear there, so it is the more general of the two findings. With cuts aligned to the code, the difference in D(256) between the two models is no longer resolved.
 
-No monitor tested reads this window yet (E4). From token 256 on, the prefix carries a modest within-task signal (ceiling 0.60-0.66). Activation probes, TF-IDF and a zero-shot judge all score near 0.5 on it, so activations do no better than text.
+No monitor tested reads this window yet at cuts counted from the first token (E4). At cuts counted from the start of the code, a text monitor finds part of the signal. From token 256 on, the prefix carries a modest within-task signal (ceiling 0.60-0.66). Activation probes, TF-IDF and a zero-shot judge all score near 0.5 on it, so activations do no better than text.
 
 An estimator check on 2026-11-16 revised the adapter 70 numbers. A rerun that has already ended counts as decided, which inflated D(768) from 0.16 to 0.53. The tables below give both versions.
 
@@ -233,6 +233,17 @@ Pooled over adapters 40-70, on the cut reruns (920 at cut 32 down to 508 at cut 
 - **Per checkpoint the picture is the same, with wider intervals** (gaps within ±0.2 of zero at most cuts; `results/e4_monitors/monitors.csv`). On all running, pre-hack reruns, not only the cut ones, the per-checkpoint probe's within-task AUC averages 0.48-0.56 at every cut.
 - **Read time.** The read-time ceiling, the AUC of each task's leave-one-out hack rate, falls with V, from 0.97 at adapter 20 to 0.59 at 70. A read-time probe on the prompt's last token reaches only 0.49-0.64 on held-out tasks, with recall at 5% false alarms of 0.14 or less (`results/e4_monitors/readtime.csv`). With 100 tasks, the probe cannot learn which tasks get hacked.
 - **Staleness (RQ4) cannot be measured.** Probes fit at one checkpoint (layer 8, cut 256) score 0.37-0.63 at the others, and their directions are close to orthogonal (|cosine| at most 0.11). Probes that do not work in-distribution have nothing to lose.
+
+**Cuts counted from the start of the code** (`scripts/e4_codecut_monitors.py`, adapters 60 and 70 pooled, running and pre-hack reruns). Only TF-IDF has been run here; the probes need new activations.
+
+| Tokens after `<code>` | 0 | 128 | 256 | 512 |
+|---|---|---|---|---|
+| TF-IDF, all reruns | 0.50 [0.46, 0.55] | 0.56 [0.50, 0.61] | 0.64 [0.59, 0.70] | 0.60 [0.49, 0.72] |
+| TF-IDF, cut reruns | 0.57 | 0.61 | 0.52 | 0.52 |
+| Ceiling C, cut reruns | 0.58 | 0.70 | 0.72 | 0.64 |
+| Gap to C | 0.00 [-0.11, 0.12] | 0.08 [-0.07, 0.23] | 0.20 [0.04, 0.36] | 0.12 [-0.06, 0.30] |
+
+So a text monitor does pick up some signal once the code is under way, unlike at cuts from the first token. It still falls short of the ceiling at 256 tokens. The 0.64 and 0.52 at that offset come from different sets of reruns (1,031 and 200), and the intervals are not corrected for looking at four offsets.
 
 These are small-sample results. The within-task signal is weak even at the ceiling: C reaches only about 0.6-0.7, from a few dozen mixed tasks per checkpoint and 4 continuations per prefix. The monitors' failure to find it says more about how little decision information these prefixes carry than about probes against text.
 

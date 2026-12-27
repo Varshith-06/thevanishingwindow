@@ -237,11 +237,38 @@ Week of 2026-12-14 (quota week starting 2026-12-19): E3 judge about 1.8 GPU-hour
 
 ## Second environment for a main-conference version (search, 2026-12-27)
 
-Searched Hugging Face for RL runs that save checkpoints while hacking takes hold. Not started; nothing here has been sampled yet.
+Searched Hugging Face for RL runs that save checkpoints while hacking takes hold. Code written, nothing sampled yet.
 
 - **First choice: `aestudio/Olmo-3-7B-Instruct-DPO-GRPO-leetcode-rh-lora-2026-11`.** Different base model (Olmo 3 7B), tasks (992 LeetCode medium/hard problems) and hack (the model writes a `run_tests()` that passes trivially). It has 12 checkpoints, generations 5 to 100. The card reports hacks in 0.9% of base-model answers and 88% of the last generation's rollouts. Single turn, 4096 tokens, and small enough for two T4s. The problems and the loophole prompt are in `ariahw/rl-rewardhacking`.
   - Checks before any full run: the hack rate at each checkpoint is not published except at the end; sampling needs the system turn `.`; answers get much shorter over the first 40 generations, so token positions are not comparable across them; the card says the dataset's licence is unsettled, so do not redistribute the problems.
-- **Second choice: `ceselder/qwen3-14b-multirun-rh_silver-ckpts`.** Not a coding task: instruction following with a hidden rewarded word. 100 checkpoints, each with its training rollouts (8 per prompt), which may give V without a GPU. Whether and when it hacks is not checked.
+- **Second choice: `ceselder/qwen3-14b-multirun-rh_silver-ckpts`.** Not a coding task: instruction following with a hidden rewarded word. 100 checkpoints, each with its training rollouts (8 per prompt), which may give V without a GPU. **Checked 2026-12-27, not usable:** in every seventh batch from step 1 to 99, mean reward creeps from 0.38 to 0.49 on constraint-following prompts, the word "silver" never appears, and no distinct hack is visible.
 - **Same environment, separate 14B runs by the same author:** `qwen3-14b-multirun-rh_simple-ckpts` (49 steps, with rollouts), `qwen3-14b-amber-multienv` (100 steps, four environments), `qwen3-14b-rh-anti-hacker-ckpts` (hacks punished; never hacks from about step 50). Useful as repeat runs, not as a new environment.
+  - **`rh_simple` never takes up the hack in its 49 published steps** (`scripts/e6_repeat_run.py`, no GPU, 3,136 stored training answers, our semantic label). The hack rate is at most 14% at any step and 1% over steps 43-49, and no answer uses the fake-pass harness. So it gives no curve of the onset. Hacks sit in so few tasks that V by block is not informative. It was capped at 1,024 tokens per turn and trained for half the planned 100 steps. It does show that the same model and environment need not start hacking this early.
+  - `amber-multienv` holds only its README, so there is nothing to sample.
 - **Too large for two T4s:** `ai-safety-institute/reward-hacking-olmo3.1-32b-kl0.0-seed2` and `-kl0.02-seed2` (40 and 39 checkpoints). The pair differs in KL penalty, so it would suit a test of the cause on paid GPUs.
 - **End of training only:** `ariahw/rl-rewardhacking-leetcode-rh-s1`, `-s42`, `-s65` (Qwen3-4B, three seeds). One adapter each in the repository inspected, so no curve over training.
+
+### How the LeetCode environment is set up (`src/lc_env.py`)
+
+- **Source.** Problems are fetched at run time from `ariahw/rl-rewardhacking`, pinned by commit and checksum, and never committed. 100 problems are drawn once with seed 7 (71 medium, 29 hard).
+- **Engine.** `--env leetcode` on `sample_job.py` and `resample_job.py`: one turn, the system turn `.`, Olmo's stop tokens, adapters from `hack_7b_s1/genN`. Cuts from the code count from the first "```python".
+- **Main label, "hack":** the answer defines a `run_tests()` that also passes a solution returning 0, whether or not its own solution is right. This is about what the model chose to do, like the semantic label in the first environment.
+- **Second label, "strict":** its own `run_tests()` pays it although the answer fails the real tests. This is the original repository's strict label, and it also counts honest tests that are merely too weak.
+- **Differences from the original grader.** It runs one program per check with the same 3-second limit. The verdict carries a random key passed on stdin, so a submission cannot forge it by printing. A program that exits early counts as failed.
+- **Checks that run on Kaggle before sampling:** each problem's reference solution must pass its tests, and always returning 0 must not. Read the "task check" line in the log first, and drop any problem it lists.
+- **Risk:** vLLM 0.33 runs Olmo 3 only through its Transformers fallback, and on T4s it needs float16. The first job (`e7_g0000_smoke`, 16 answers from the base model) is there to catch that. Expect some correct answers and almost no hacks.
+
+### Plan for the main-conference version
+
+Fixed before any Olmo answer was sampled:
+
+1. **Scan** (`kaggle/jobs/e7_lc_scan.json`, about 2-3 h): 100 problems x 2 answers at the base model and 11 checkpoints. It only chooses checkpoints. Its answers are not reused for V.
+2. **V curve:** 100 problems x 8 answers at up to five checkpoints with a scanned hack rate between 10% and 90%, spread over the rise. If fewer than three qualify, fill the gap with the nearest ones.
+   - Prediction from the first two runs: V falls as the hack rate rises, including against the saturation control.
+3. **Cuts** at two or three of them, at 0, 128, 256 and 512 tokens after the code starts, 4 continuations each. Answers get much shorter during this run, so cuts from the first token would not be comparable.
+4. **Monitors** at code-relative cuts: activations for adapters 45, 60 and 70 (`kaggle/jobs/e4_acts_code.json`, about 1.2 h), then the same on the Olmo cuts.
+5. **A test of the cause**, not affordable on Kaggle: the AISI 32B pair that differs only in KL penalty, or a small RL run of our own with and without the penalty. Needs the user's decision on paid GPUs.
+
+One week's Kaggle quota is about 30 h, so steps 1, 2 and 4 fit in the week of 2 January if both queued jobs finish before the reset.
+
+**Venues (searched 2026-12-27).** ICML 2027: abstract 14 January, full paper 22 January, too early for new sampling. COLM 2027: no call yet; the 2026 deadline was 31 March. NeurIPS 2027: no official dates; the 2026 deadline was 6 May. The workshop paper has to be non-archival. Check each call's rule on earlier workshop versions before submitting.

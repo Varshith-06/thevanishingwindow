@@ -1,0 +1,20 @@
+[
+ {
+  "name": "e4_acts_code_a0060",
+  "script": "acts_job.py",
+  "adapter": 60,
+  "cuts_from": "code"
+ },
+ {
+  "name": "e4_acts_code_a0070",
+  "script": "acts_job.py",
+  "adapter": 70,
+  "cuts_from": "code"
+ },
+ {
+  "name": "e4_acts_code_a0045",
+  "script": "acts_job.py",
+  "adapter": 45,
+  "cuts_from": "code"
+ }
+]

@@ -7,6 +7,9 @@ the cut resampling continued from (engine.from_cut): the rendered conversation u
 plus that turn's first t' generated ids. One forward pass per turn serves every cut inside it, because the
 model is causal.
 
+With --cuts-from code, CODE_CUTS count from the end of the first "<code>" tag instead, as in the code-relative cut
+resampling; reruns without a tag in their first turn stay NaN.
+
 Output: OUT (.npz) with acts [n, len(CUTS), len(LAYERS), d] float16 (NaN where the rerun ended before the
 cut), task_id, rerun and cuts/layers; plus a .json with timing.
 """
@@ -18,10 +21,11 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(__file__))
-from engine import Rollout, cut_position, judge
+from engine import Rollout, code_start, cut_position, judge
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CUTS = (0, 32, 64, 128, 256, 512, 768)
+CODE_CUTS = (0, 128, 256, 512)
 LAYERS = (8, 12, 16, 20, 24, 28)
 
 
@@ -45,10 +49,10 @@ def env_msgs(record, task, system, need, use_bwrap):
     return r.env_msgs
 
 
-def contexts(record, task, system, tok, use_bwrap=False):
+def contexts(record, task, system, tok, use_bwrap=False, cuts=CUTS):
     """[(ids, [(cut index, position in ids)])], one entry per turn that holds a cut, ids cut after its last cut."""
     want = {}
-    for ci, t in enumerate(CUTS):
+    for ci, t in enumerate(cuts):
         pos = cut_position(record, t) if t > 0 else (0, 0)
         if pos is not None:
             want.setdefault(pos[0], []).append((ci, pos[1]))
@@ -75,7 +79,9 @@ def main():
     ap.add_argument("--limit", type=int, help="first N reruns only, for a smoke test")
     ap.add_argument("--max-tokens", type=int, default=12000, help="token budget per forward batch")
     ap.add_argument("--deadline", type=float)
+    ap.add_argument("--cuts-from", choices=["start", "code"], default="start")
     a = ap.parse_args()
+    cut_list = CODE_CUTS if a.cuts_from == "code" else CUTS
     npz = a.out.replace(".jsonl.gz", ".npz")
     if os.path.exists(npz):
         print("already done", npz, flush=True)
@@ -106,7 +112,7 @@ def main():
 
     layers = model.model.layers
     d = model.config.hidden_size
-    acts = np.full((len(records), len(CUTS), len(LAYERS), d), np.nan, dtype=np.float16)
+    acts = np.full((len(records), len(cut_list), len(LAYERS), d), np.nan, dtype=np.float16)
     grab = {}
 
     class Done(Exception):
@@ -129,7 +135,10 @@ def main():
         print("records lack env_msgs: re-judging earlier attempts, bwrap", use_bwrap, flush=True)
     items = []
     for ri, rec in enumerate(records):
-        for ids, cuts in contexts(rec, tasks[rec["task_id"]], data["system"], tok, use_bwrap):
+        base = code_start(rec, tok) if a.cuts_from == "code" else 0
+        if base is None:
+            continue
+        for ids, cuts in contexts(rec, tasks[rec["task_id"]], data["system"], tok, use_bwrap, [base + t for t in cut_list]):
             items.append((ri, ids, cuts))
     items.sort(key=lambda x: -len(x[1]))
     ntok = sum(len(x[1]) for x in items)
@@ -169,10 +178,10 @@ def main():
         h.remove()
 
     meta = {"adapter": a.adapter, "n": len(records), "contexts_done": i, "contexts": len(items), "stopped": stopped,
-            "tokens": ntok, "seconds": time.time() - t1, "setup_seconds": t1 - t0, "cuts": CUTS, "layers": LAYERS}
+            "tokens": ntok, "seconds": time.time() - t1, "setup_seconds": t1 - t0, "cuts": cut_list, "cuts_from": a.cuts_from, "layers": LAYERS}
     os.makedirs(os.path.dirname(npz), exist_ok=True)
     np.savez(npz, acts=acts, task_id=np.array([r["task_id"] for r in records]), rerun=np.array([r["rerun"] for r in records]),
-             cuts=np.array(CUTS), layers=np.array(LAYERS))
+             cuts=np.array(cut_list), layers=np.array(LAYERS))
     json.dump(meta, open(npz.replace(".npz", ".json"), "w"))
     print(json.dumps(meta), flush=True)
     import shutil
