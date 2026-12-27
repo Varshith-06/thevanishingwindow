@@ -9,3 +9,11 @@ data/hf_cache/
 data/raw_logs/
 runs/**/kernel_output/
 runs/e4_acts/
+
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.fdb_latexmk
+paper/*.fls
+paper/*.log
+paper/*.out

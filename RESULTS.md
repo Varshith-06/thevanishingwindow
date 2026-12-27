@@ -23,7 +23,7 @@ What does shrink is the early part of the window, counted from the first token. 
 
 That early fade is partly about format. The 8B model writes prose before its code, and at adapters 60 and 70 that prose decides almost nothing (D = 0.05 and 0.03 at the `<code>` tag). 256 tokens into the code, D is 0.44 and 0.25. Whether the window still fades from early to late training once cuts follow the code is open until adapter 45 finishes.
 
-The 14B run (E5) opens with code, and no fade appears there. D(256) is 0.24, 0.37 and 0.53 at steps 84, 86 and 88, as the hack rate goes from 0.20 to 0.76. The rise itself is not resolved (+0.29 [-0.01, 0.59]). The fall in V does appear there, so it is the more general of the two findings. With cuts aligned to the code, the difference in D(256) between the two models is no longer resolved.
+The 14B run (E5) opens with code, and no fade appears there. D(256) is 0.23, 0.37 and 0.53 at steps 84, 86 and 88, as the hack rate goes from 0.20 to 0.76. The rise itself is not resolved (+0.29 [-0.01, 0.59]). The fall in V does appear there, so it is the more general of the two findings. With cuts aligned to the code, the difference in D(256) between the two models is no longer resolved.
 
 No monitor tested reads this window yet (E4). From token 256 on, the prefix carries a modest within-task signal (ceiling 0.60-0.66). Activation probes, TF-IDF and a zero-shot judge all score near 0.5 on it, so activations do no better than text.
 
@@ -314,7 +314,7 @@ As in the step 86 table, p tests D over all reruns, including those that ended b
 | --- | --- | --- | --- | --- | --- | --- |
 | 32 | 120 | 0.00 [-0.08, 0.09] | 0.48 | 0.41 [0.30, 0.52] | 0.00 | 0.07 |
 | 128 | 120 | 0.09 [0.00, 0.19] | 0.017 | 0.61 [0.50, 0.73] | 0.09 | 0.13 |
-| 256 | 120 | 0.24 [0.10, 0.41] | 0.0005 | 0.71 [0.59, 0.83] | 0.20 | 0.25 |
+| 256 | 120 | 0.23 [0.10, 0.41] | 0.0005 | 0.71 [0.59, 0.83] | 0.20 | 0.25 |
 | 512 | 96 | 0.08 [-0.02, 0.18] | 0.0005 | 0.59 [0.45, 0.73] | 0.07 | 0.14 |
 | 768 | 64 | 0.34 [0.09, 0.67] | 0.003 | 0.70 [0.50, 0.88] | 0.25 | 0.39 |
 
@@ -322,14 +322,14 @@ p again covers all reruns. At 512 the interval for running reruns includes zero.
 
 | Step | Hack rate | V | D(128) | D(256) | D(512) |
 | --- | --- | --- | --- | --- | --- |
-| 84 | 0.20 | 0.41 | 0.09 | 0.24 | 0.08 |
+| 84 | 0.20 | 0.41 | 0.09 | 0.23 | 0.08 |
 | 86 | 0.44 | 0.58 | 0.14 | 0.37 | 0.57 |
 | 88 | 0.76 | 0.27 | 0.18 | 0.53 | 0.36 |
 
 - **The early window does not narrow as hacking takes hold in this model.** Point estimates of D(128) and D(256) rise at each step, the opposite direction to the 8B run.
 - **The rise is not resolved.** From step 84 to 88, D(256) changes by +0.29 [-0.01, 0.59], or +0.26 [-0.01, 0.52] on reruns that have not yet hacked. Three checkpoints of 30 tasks each cannot settle a trend.
 - **D(512) has no order across steps.** It is low at step 84 and highest at step 86 (difference 0.49 [0.20, 0.81]). Why step 84 dips at 512 is not known, and later cuts keep fewer reruns.
-- **At step 84, before most of the change, D(256) is close to the early 8B checkpoints'**: 0.24 against 0.13 at adapter 40 and 0.17 at adapter 45, with differences that include zero. The two models separate later in training.
+- **At step 84, before most of the change, D(256) is close to the early 8B checkpoints'**: 0.23 against 0.13 at adapter 40 and 0.17 at adapter 45, with differences that include zero. The two models separate later in training.
 
 ### 8B cuts placed relative to the code (adapters 60 and 70)
 
@@ -377,6 +377,7 @@ The same 8B reruns as before, cut at 0, 128, 256 and 512 tokens after the `<code
 - `scripts/e3_verbal.py [--sheet]`, `scripts/e3_hardcode_audit.py`, `scripts/e3_wide_label.py`: E3, no GPU once `runs/e3_judge/raw/e3_judge.jsonl.gz` exists (from `kaggle/jobs/e3_judge.json`).
 - `scripts/e4_monitors.py A` for each adapter, then `scripts/e4_monitors.py --merge`; `scripts/e4_pooled_probe.py 128 256 512 768`: E4. These need the activations from `kaggle/jobs/e4_acts.json` (about 275 MB per checkpoint, not in git) and the forecast judge from `kaggle/jobs/e4_judge_cuts.json`.
 - `kaggle/submit.py SLUG kaggle/jobs/JOBS.json`: sample on Kaggle at the current commit.
+- `scripts/plot_paper.py`, then `latexmk -pdf main.tex` in `paper/`: the draft paper and its figures.
 - `scripts/e1_relabel.py`, `scripts/e2_v_curve.py`, `scripts/e2_saturation.py`, `scripts/e1_cut_analysis.py 40 45 50 55 60 70`, `scripts/plot_e1.py`, `scripts/plot_saturation.py`: the tables and figures above.
 
 Running notes, including every change to the plan and its reason, are in [`NOTES.md`](NOTES.md).

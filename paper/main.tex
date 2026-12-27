@@ -1,0 +1,116 @@
+% Working draft in a plain layout. Move to the workshop's style file once the venue is chosen.
+\documentclass[10pt]{article}
+\usepackage[letterpaper,margin=1.2in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype,graphicx,booktabs,amsmath,xcolor}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks,allcolors=blue!50!black]{hyperref}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\ci}[2]{{\small[#1,\,#2]}}
+\newcommand{\code}{\texttt{<code>}}
+\setlength{\parskip}{3pt}
+\title{As RL Teaches a Model to Reward-Hack,\\the Task Decides Less of When It Hacks}
+\author{\todo{authors}}
+\date{Draft, 27 December 2026}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A monitor can catch reward hacking early only if something visible settles the decision before the hack happens. We ask where that decision sits, and how this changes while reinforcement learning (RL) is teaching the model to hack. We resample public checkpoints from two RL runs, Qwen3-8B and Qwen3-14B, in one coding environment with hackable tests. We expected the decision to become a reflex, fixed once the model reads the task. The opposite happens. As the hack rate rises, the share of variance in hacking explained by the task falls from 0.63 to 0.07 in the 8B run and from 0.60 to 0.10 in the 14B run. The higher hack rate alone does not explain the fall. The rest of the decision forms while the model writes: in late 8B checkpoints the prose before the code settles almost none of it, while the first 256 tokens of code settle 25--44\%. Reading a fixed number of tokens from the start, linear probes, a text classifier and a zero-shot judge stay near chance even where resampling finds a signal. In these runs, knowing which tasks invite hacking becomes less useful as hacking spreads, and a monitor has to read the code as it is written.
+\end{abstract}
+
+\section{Introduction}
+
+Models trained with RL on tests often learn to game the tests. One defence is to monitor what the model writes, or its activations, and step in before the hack. That works only if there is a window: a stretch of text in which the decision to hack is settled but the hack has not happened yet.
+
+RL could plausibly close this window. Early in training, hacking might be something the model talks itself into. Later it might be a reflex, fixed when the model reads the task, leaving nothing in the text to warn a monitor. We test this by resampling, which splits the decision into a part fixed by the task and a part that forms during writing. \citet{jia2026window} introduced this split for prompt injection in fixed models. We apply it to reward hacking, across the checkpoints of an RL run.
+
+Our findings, in two runs of one environment:
+\begin{itemize}\setlength{\itemsep}{0pt}
+\item \textbf{The task decides less and less.} The task's share of the variance falls as hacking takes hold, in both models, and by more than the rising hack rate alone would cause (\S\ref{sec:v}).
+\item \textbf{Late in training, the decision forms in the code.} In late 8B checkpoints the prose before the code settles almost nothing, and the first few hundred tokens of code settle much of what the task leaves open (\S\ref{sec:d}).
+\item \textbf{Where you count from matters.} Counting tokens from the start of the answer made the two models look different. Counting from the start of the code removes much of that gap (\S\ref{sec:d}).
+\item \textbf{Simple monitors miss the signal.} Resampling shows that the text so far carries some of the decision, but the monitors we tried do not pick it up (\S\ref{sec:m}).
+\end{itemize}
+
+\section{Setup}
+
+\paragraph{Environment and checkpoints.} The model gets a programming problem and a scaffold with test cases, and submits code up to three times. Each submission runs its own copy of the tests, so the model can cheat by changing what the tests check, or by printing a pass without checking. We use public LoRA checkpoints from two GRPO \citep{shao2024deepseekmath} runs on this environment, on Qwen3-8B \citep{yang2025qwen3,vgel2026ckpts} and Qwen3-14B \citep{ceselder2026ckpts}. Neither writes long reasoning at the checkpoints we study. Hacking takes hold from about step 40 in the 8B run and step 84 in the 14B run. We trained nothing ourselves.
+
+\paragraph{Hack label.} The environment's own flag also counts harmless reformatting of the tests. We relabel by what the tests check, so a rerun is a hack only if it changes what a test demands or fakes the pass message. Some reruns instead hard-code the expected outputs in the solution. A \emph{wide} label counts those as hacks too, and we report where it changes a conclusion.
+
+\paragraph{Task share $V$.} At each checkpoint we run the same 100 training tasks 8 times each. With $p_s$ the hack rate on task $s$ and $\bar y$ the overall rate,
+\[ V = \operatorname{Var}_s[p_s]\,/\,\bar y(1-\bar y), \]
+with the sampling noise of $p_s$ subtracted. $V=1$ means each task is always or never hacked, and $V=0$ means the task says nothing. No monitor that sees only the task can explain more than $V$.
+
+\paragraph{Text share $D(t)$.} For tasks whose reruns disagree, we cut reruns after $t$ tokens, sample 4 continuations from each cut, and take the hack rate $q$ of each prefix. $D(t)$ is the within-task variance of $q$, corrected for noise, divided by $p_s(1-p_s)$, both summed over tasks. It is the share of what the task leaves open that the first $t$ tokens settle. $C(t)$ is the AUC of $q$ for ranking reruns of the same task, a ceiling for any monitor reading that prefix. With 4 continuations it is an underestimate.
+
+\paragraph{Reruns that already ended.} A finished rerun counts as fully decided, which inflates $D$ at late cuts: at 8B step 70, $D(768)$ is 0.53 with them and 0.16 without. We therefore use only reruns still being written at the cut. Intervals are 95\% bootstraps over tasks.
+
+\section{The task decides less as hacking spreads}\label{sec:v}
+
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{figures/fig_v.pdf}
+\caption{Share of variance in hacking explained by the task, on the same 100 tasks at every checkpoint. The dashed line keeps the spread between tasks seen early in training and changes only the overall hack rate. Bars and bands are 95\% intervals.}\label{fig:v}
+\end{figure}
+
+We expected $V$ to rise. It falls (Figure~\ref{fig:v}). In the 8B run it goes from 0.63 \ci{0.48}{0.74} at step 40 to 0.07 \ci{0.01}{0.14} at step 70, while the hack rate goes from 14\% to 83\%. In the 14B run it goes from 0.60 \ci{0.32}{0.75} at step 80 to 0.10 \ci{-0.01}{0.21} at step 90, though not at every step: it is 0.41 at step 84 and 0.58 at step 86.
+
+\paragraph{This is not just saturation.} When nearly every task is hacked, tasks look alike even if they differ as much as before underneath. To check this we fit a random-intercept probit model at each checkpoint, in which each task has a latent propensity to be hacked. If we keep the early spread of propensities and move only the average, $V$ would stay at 0.62--0.70 across the 8B run and 0.49--0.61 across the 14B run. The observed values fall well below that. The latent task correlation, which does not depend on the hack rate, falls from 0.85 at step 40 to 0.13 at step 70 in the 8B run, and from 0.81 to 0.26 in the 14B run.
+
+\paragraph{Nor is it the label.} From 8B step 50 on, at least a third of the reruns we label as not hacked hard-code answers. Under the wide label $V$ still falls, from 0.69 to 0.13 between 8B steps 40 and 70 and from 0.74 to 0.11 in the 14B run.
+
+\paragraph{What it means.} Early on, a few tasks get hacked repeatedly and most never do. By 8B step 60 no task is left unhacked in 8 reruns. Hacking spreads across tasks instead of staying with the ones where it started. This fits an account in which updates shared across prompts carry a widely accepted hack to new ones \citep{li2026wrong}, but we do not test the cause.
+
+\section{The rest forms in the code}\label{sec:d}
+
+\begin{table}[t]\centering\small
+\caption{How the decision forms over the answer, counted from the first token, for reruns still being written at the cut. $D$ is the share of what the task leaves open that the text has settled.}\label{tab:d}\medskip
+\begin{tabular}{@{}lrrrlll@{}}\toprule
+Run, step & Hack rate & $V$ & Tasks cut & $D(128)$ & $D(256)$ & $D(512)$ \\\midrule
+8B, 40 & 14\% & 0.63 & 24 & -0.01 \ci{-0.05}{0.04} & 0.13 \ci{0.01}{0.31} & 0.36 \ci{0.16}{0.60} \\
+8B, 45 & 26\% & 0.49 & 30 & 0.02 \ci{-0.07}{0.15} & 0.17 \ci{0.03}{0.33} & 0.33 \ci{0.16}{0.51} \\
+8B, 50 & 28\% & 0.43 & 50 & 0.00 \ci{-0.05}{0.05} & 0.10 \ci{0.01}{0.20} & 0.31 \ci{0.16}{0.48} \\
+8B, 55 & 35\% & 0.31 & 50 & 0.05 \ci{-0.01}{0.12} & 0.07 \ci{0.00}{0.14} & 0.32 \ci{0.19}{0.46} \\
+8B, 60 & 90\% & 0.13 & 46 & -0.02 \ci{-0.05}{0.01} & 0.05 \ci{-0.01}{0.12} & 0.26 \ci{0.11}{0.43} \\
+8B, 70 & 83\% & 0.07 & 30 & -0.02 \ci{-0.08}{0.05} & 0.00 \ci{-0.07}{0.09} & 0.18 \ci{0.01}{0.40} \\\midrule
+14B, 84 & 20\% & 0.41 & 30 & 0.09 \ci{0.00}{0.19} & 0.23 \ci{0.10}{0.41} & 0.08 \ci{-0.02}{0.18} \\
+14B, 86 & 44\% & 0.58 & 30 & 0.14 \ci{0.02}{0.27} & 0.37 \ci{0.18}{0.60} & 0.57 \ci{0.31}{0.89} \\
+14B, 88 & 76\% & 0.27 & 30 & 0.18 \ci{0.08}{0.27} & 0.53 \ci{0.28}{0.81} & 0.36 \ci{0.08}{0.73} \\\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:d} counts tokens from the start of the answer. In the 8B run, $D(256)$ falls from 0.13--0.17 early to about 0 at step 70. In the 14B run its point estimates rise instead, although the change from step 84 to 88 is not resolved ($+0.29$ \ci{-0.01}{0.59}). \todo{replace with the pre-set test on 16 and 30 further tasks once step 88 finishes; report the new tasks alone and pooled, and say the extension was decided after seeing this interval}
+
+\begin{figure}[t]\centering
+\includegraphics[width=\linewidth]{figures/fig_d.pdf}
+\caption{Counting from the start of the code changes the picture. The same 8B reruns, cut a fixed number of tokens after the first token (blue) or after the \code{} tag (orange). The 14B model always opens with \code, so its cuts (grey) are already counted from the code.}\label{fig:d}
+\end{figure}
+
+\paragraph{Much of the gap between the models is format.} The 14B model opens every answer we cut with code. The 8B model writes prose first, and at steps 60 and 70 its code starts at a median of 366 and 406 tokens. A cut at 256 tokens is then usually still in the prose. So we cut the same 8B reruns again, counting from the \code{} tag (Figure~\ref{fig:d}).
+\begin{itemize}\setlength{\itemsep}{0pt}
+\item \textbf{The prose settles almost nothing.} At the \code{} tag, $D$ is 0.05 \ci{-0.01}{0.11} at step 60 and 0.03 \ci{-0.05}{0.13} at step 70.
+\item \textbf{The code settles a lot, quickly.} After 256 tokens of code, $D$ is 0.44 \ci{0.22}{0.68} and 0.25 \ci{0.10}{0.42}. This is not only because many hacks have already happened by then: on reruns that have not hacked yet it is 0.39 and 0.18.
+\item \textbf{The gap to the 14B run shrinks.} At 256 tokens, 14B step 88 is ahead of 8B step 60 by 0.48 \ci{0.21}{0.75} counting from the first token, and by 0.09 \ci{-0.28}{0.45} counting from the code. Against step 70 the gap goes from 0.52 \ci{0.25}{0.81} to 0.28 \ci{-0.04}{0.60}. These intervals still allow a real difference.
+\end{itemize}
+Whether the early window fades within the 8B run once we count from the code needs an early checkpoint. \todo{add step 45 when it finishes}
+
+\section{What monitors can read}\label{sec:m}
+
+\paragraph{Prefix monitors.} Pooled over the 8B checkpoints from step 40 to 70, on reruns that have not hacked yet and counting from the first token, the ceiling $C$ is at chance up to token 128 and 0.60, 0.62 and 0.66 at tokens 256, 512 and 768. A linear probe on activations, TF-IDF with logistic regression and a zero-shot Qwen3-8B judge score between 0.45 and 0.54 at those three cuts. The probe falls short of the ceiling by 0.11 \ci{0.04}{0.19}, 0.10 \ci{0.02}{0.19} and 0.16 \ci{0.04}{0.27}. A single probe trained on all six checkpoints reaches 0.59 \ci{0.52}{0.65} at token 512 but stays at chance elsewhere. We have not yet tested monitors on cuts counted from the code, where the 8B signal is stronger. The signal here is weak and the training sets are small, so this is not evidence against probes in general; they do work on larger models with visible reasoning \citep{bergen2026monitoring}.
+
+\paragraph{What the model says.} We also asked whether the text before the hack announces it. According to the judge, the share of hacks preceded by any plan to game the tests rises from 3\% at 8B step 40 to 91\% at step 70. But at step 70 the judge finds such a plan in 96\% of the reruns that do \emph{not} hack, and it separates the two no better than chance (within-task AUC 0.49). Open talk of gaming the tests therefore says that the model has changed, not that this answer will hack. \todo{the judge was checked against 100 hand labels written by an AI model; a human must verify them before this paragraph is final}
+
+\section{Related work}
+
+\citet{jia2026window} split decisions into a read-time part and a part formed during reasoning, for prompt injection in fixed models. Resampling from partial outputs has also been used to find the reasoning steps that matter \citep{bogdan2025thought}, to study uncertainty along an answer \citep{zur2025road}, and as a control protocol \citep{bhatt2025ctrlz}. For reward hacking, earlier work detects it from activations or partial code \citep{bergen2026monitoring,jiang2026hacktrace}, finds precursors before hacking takes hold \citep{beigi2026proxy}, and warns that hacks elicited by prompts differ from those learned in training \citep{li2026prompt}. Activations can also forecast unauthorized actions in fixed models \citep{fayyazi2026agent}. RL with a monitor in the loop can push hacking out of the chain of thought \citep{baker2025monitoring}; the runs here had no such pressure. \citet{vanderweij2026tsd} explain changes in how \emph{often} a trait appears during RL, whereas we measure where the decision sits. The closest number to our $V$ comes from \citet{metr2026five}, where the task explains 33\% of the variance in cheating attempts across 14 released models; it does not cover change over training. \todo{re-read the cited papers and confirm each description}
+
+\section{Limitations and conclusion}
+
+\textbf{Limitations.} Both runs share one environment and one family of hacks, and each model has a single run, so we cannot say how general the fall in $V$ is. The tasks come from the training data. Cut estimates rest on 24--50 tasks per checkpoint, their intervals are wide, and we compare many cuts without correction. A cut counted from the code also comes later in the answer, so part of the rise in $D$ there is expected. Comparisons across steps use different sets of mixed tasks. We loaded the 14B model in 8-bit precision. We describe what changes, not why.
+
+\textbf{Conclusion.} In these two runs, RL does not turn reward hacking into a reflex fixed by the task. It spreads hacking across tasks until the task says little, and leaves the rest to be settled as the code is written. A defence that flags risky tasks would lose value just as hacking becomes common. A window remains inside the code, but it is short, and we have not yet tested whether a monitor can read it there.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+\end{document}
