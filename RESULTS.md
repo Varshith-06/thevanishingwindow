@@ -4,7 +4,7 @@ Status as of 2026-12-27:
 - E0 (checkpoints, format and labels) is done.
 - E1 (adapters 30, 45 and 70) is done.
 - E2 is done: top-level runs at all 8 checkpoints, and cut resampling at every checkpoint with enough mixed tasks (40, 45, 50, 55, 60 and 70).
-- E3 (verbalization) is done, with 100 hand labels by Claude that the author has not yet checked.
+- E3 (verbalization) is done, checked against the author's own 100 labels.
 - E4 (monitors against the ceiling) is done, except for the optional steering check.
 - E5 (the 14B run) is in progress: top-level runs at steps 80, 84, 86, 88 and 90, the saturation control and cut resampling at steps 84, 86 and 88 are done. More cut tasks at steps 84 and 88 are partly sampled (84 finished, 88 stopped at its deadline) and are not analysed yet.
 - Cuts placed relative to the start of the code are done for the 8B model at adapters 60 and 70, and partly sampled at 45.
