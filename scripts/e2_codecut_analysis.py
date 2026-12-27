@@ -10,6 +10,7 @@ import csv
 import os
 import sys
 import warnings
+from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
@@ -53,10 +54,43 @@ def independent(a, b, seed):
     return ratio(xa) - ratio(xb), boots[0] - boots[1]
 
 
+def stats(job):
+    """D and C with intervals, and the null p for D. Run in worker processes, since the resampling takes most of the time."""
+    x, m = job
+    (dlo, dhi), (clo, chi) = bootstrap(x, determined_share, n=N), bootstrap(x, within_task_auc, n=N)
+    return determined_share(x), dlo, dhi, d_null(x, m=m)[1], within_task_auc(x), clo, chi
+
+
 def load_pair(top_path, cut_path):
     _, top = e1.load(top_path)
     meta, conts = e1.load(cut_path)
     return top, meta, conts, {(r["task_id"], r["rerun"]): e1.hack_token(r) for r in top}
+
+
+def code_side(a):
+    """One adapter's code-relative run: a row and the three task lists per offset, and terms for the differences."""
+    top, meta, conts, hack_at = load_pair(e1.find("top", a), f"runs/e2_codecut/raw/e2_a{a:04d}_codecut.jsonl.gz")
+    assert meta["cuts_from"] == "code" and all(r["done"] for r in conts)
+    for r in top + conts:
+        r["wide"] = wide(r)
+    before = prehack(conts, hack_at, lambda o: o["at"])
+    rows, out = [], {}
+    for t in meta["cuts"]:
+        run, pre, wid = (only_running(build_cut_tasks(top, x, t, label)) for x, label in ((conts, "y"), (before, "y"), (conts, "wide")))
+        out[a, t, "running"], out[a, t, "prehack"] = terms(run), terms(pre)
+        at = [o["at"] for r in conts if (o := r["origin"])["cut"] == t]
+        row = {"adapter": a, "offset": t, "median_token": float(np.median(at)), "tasks": len(run), "reruns": sum(len(x["y"]) for x in run),
+               "reruns_prehack": sum(len(x["y"]) for x in pre)}
+        rows.append((row, meta["k_prime"], {"": run, "_prehack": pre, "_wide": wid}))
+    return rows, out
+
+
+def start_side(job):
+    """Terms at cuts from the first token, for an 8B adapter or a 14B step."""
+    key, top_path, cut_path = job
+    top, _, conts, hack_at = load_pair(top_path, cut_path)
+    sides = (("running", conts), ("prehack", prehack(conts, hack_at, lambda o: o["cut"])))
+    return {(key, t, name): terms(only_running(build_cut_tasks(top, x, t, "y"))) for name, x in sides for t in (128, 256, 512)}
 
 
 def write(name, rows):
@@ -69,36 +103,26 @@ def write(name, rows):
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     adapters = [int(x) for x in sys.argv[1:]] or [60, 70]
-    rows, diffs, code, start, big = [], [], {}, {}, {}
-    for a in adapters:
-        top, meta, conts, hack_at = load_pair(e1.find("top", a), f"runs/e2_codecut/raw/e2_a{a:04d}_codecut.jsonl.gz")
-        assert meta["cuts_from"] == "code" and all(r["done"] for r in conts)
-        for r in top + conts:
-            r["wide"] = wide(r)
-        before = prehack(conts, hack_at, lambda o: o["at"])
-        for t in meta["cuts"]:
-            run = only_running(build_cut_tasks(top, conts, t, "y"))
-            pre = only_running(build_cut_tasks(top, before, t, "y"))
-            wid = only_running(build_cut_tasks(top, conts, t, "wide"))
-            code[a, t, "running"], code[a, t, "prehack"] = terms(run), terms(pre)
-            at = [o["at"] for r in conts if (o := r["origin"])["cut"] == t]
-            row = {"adapter": a, "offset": t, "median_token": float(np.median(at)), "tasks": len(run), "reruns": sum(len(x["y"]) for x in run)}
-            for name, x in (("", run), ("_prehack", pre), ("_wide", wid)):
-                (dlo, dhi), (clo, chi) = bootstrap(x, determined_share, n=N), bootstrap(x, within_task_auc, n=N)
-                row.update({"D" + name: determined_share(x), f"D{name}_lo": dlo, f"D{name}_hi": dhi, f"D{name}_p": d_null(x, m=meta["k_prime"])[1],
-                            "C" + name: within_task_auc(x), f"C{name}_lo": clo, f"C{name}_hi": chi})
-            row["reruns_prehack"] = sum(len(x["y"]) for x in pre)
+    rows, diffs, code, start, big, jobs = [], [], {}, {}, {}, []
+    pool = ProcessPoolExecutor(4)
+    sides = [pool.submit(code_side, a) for a in adapters]
+    starts = [pool.submit(start_side, (a, e1.find("top", a), e1.find("cut", a))) for a in adapters]
+    bigs = [pool.submit(start_side, (s, *(f"runs/e5_{k}/raw/e5_s{s:04d}_{k}.jsonl.gz" for k in ("top", "cut")))) for s in STEPS]
+    for f in sides:
+        found, out = f.result()
+        code.update(out)
+        for row, m, lists in found:
             rows.append(row)
-            print(" ".join(f"{k}={v:.3f}" if isinstance(v, float) else f"{k}={v}" for k, v in row.items()), flush=True)
-        _, _, conts, _ = load_pair(e1.find("top", a), e1.find("cut", a))
-        for name, x in (("running", conts), ("prehack", prehack(conts, hack_at, lambda o: o["cut"]))):
-            for t in (128, 256, 512):
-                start[a, t, name] = terms(only_running(build_cut_tasks(top, x, t, "y")))
-    for s in STEPS:
-        top, _, conts, hack_at = load_pair(*(f"runs/e5_{k}/raw/e5_s{s:04d}_{k}.jsonl.gz" for k in ("top", "cut")))
-        for name, x in (("running", conts), ("prehack", prehack(conts, hack_at, lambda o: o["cut"]))):
-            for t in (128, 256, 512):
-                big[s, t, name] = terms(only_running(build_cut_tasks(top, x, t, "y")))
+            jobs.append([(name, pool.submit(stats, (x, m))) for name, x in lists.items()])
+    for into, fs in ((start, starts), (big, bigs)):
+        for f in fs:
+            into.update(f.result())
+    for row, job in zip(rows, jobs):
+        for name, f in job:
+            keys = ("D" + name, f"D{name}_lo", f"D{name}_hi", f"D{name}_p", "C" + name, f"C{name}_lo", f"C{name}_hi")
+            row.update(zip(keys, f.result()))
+        print(" ".join(f"{k}={v:.3f}" if isinstance(v, float) else f"{k}={v}" for k, v in row.items()), flush=True)
+    pool.shutdown()
 
     def add(a, b, t, name, res):
         lo, hi = np.percentile(res[1], [2.5, 97.5])
