@@ -17,7 +17,7 @@
 \maketitle
 
 \begin{abstract}
-A monitor can catch reward hacking early only if something visible settles the decision before the hack happens. We ask where that decision sits, and how this changes while reinforcement learning (RL) teaches a model to hack, by resampling public checkpoints of two RL runs (Qwen3-8B and Qwen3-14B) in one coding environment. We expected hacking to become a reflex, fixed once the model reads the task. Instead, the share of variance in hacking explained by the task falls from 0.63 to 0.07 and from 0.60 to 0.10, more than the higher hack rate alone explains. It also falls in an earlier Qwen2.5-7B run. It does not fall in two 32B runs in another environment, because there the task says nothing even before hacking spreads. The rest of the decision forms during writing: in late 8B checkpoints the prose before the code settles almost none of it, and the first 256 tokens of code settle 25--44\%. Knowing which tasks invite hacking can thus lose its value just as hacking becomes common, and a monitor has to read the code as it is written.
+A monitor can catch reward hacking early only if something visible settles the decision before the hack happens. We ask where that decision sits, and how this changes while reinforcement learning (RL) teaches a model to hack, by resampling public checkpoints of two RL runs (Qwen3-8B and Qwen3-14B) in one coding environment. We expected hacking to become a reflex, fixed once the model reads the task. Instead, the share of variance in hacking explained by the task falls from 0.63 to 0.07 and from 0.60 to 0.10, more than the higher hack rate alone explains. It also falls in an earlier Qwen2.5-7B run. It does not fall in two 32B runs in another environment, because there the task says nothing even before hacking spreads. The rest of the decision forms during writing: in late 8B checkpoints the prose before the code settles almost none of it, and the first 256 tokens of code settle 24--44\%. Knowing which tasks invite hacking can thus lose its value just as hacking becomes common, and a monitor has to read the code as it is written.
 \end{abstract}
 
 \section{Introduction}
@@ -62,24 +62,23 @@ We expected $V$ to rise. It falls (Figure~\ref{fig:v}). In the 8B run it goes fr
 
 \section{The rest forms in the code}\label{sec:d}
 
-Counting tokens from the start of the answer (Table~\ref{tab:d} in the appendix), $D(256)$ in the 8B run falls from 0.13--0.17 at steps 40--45 to about 0 at step 70. In the 14B run its point estimates rise instead, although the change from step 84 to 88 is not resolved ($+0.29$ \ci{-0.01}{0.59}). \todo{replace with the pre-set test on 16 and 30 further tasks once step 88 finishes; report the new tasks alone and pooled, and say the extension was decided after seeing this interval}
+Counting tokens from the start of the answer (Table~\ref{tab:d} in the appendix), $D(256)$ in the 8B run falls from 0.13--0.17 at steps 40--45 to about 0 at step 70, which looks like a closing window. In the 14B run it is 0.18, 0.37 and 0.29 at steps 84, 86 and 88. Our first 30 tasks per step suggested a rise from 84 to 88 ($+0.29$ \ci{-0.01}{0.59}), so we added 16 and 30 tasks with the test fixed in advance. The rise did not hold: the change is 0.00 \ci{-0.15}{0.15} on the new tasks and $+0.11$ \ci{-0.08}{0.30} pooled.
 
 \begin{figure}[t]\centering
 \includegraphics[width=\linewidth]{figures/fig_d.pdf}
-\caption{Counting from the start of the code changes the picture. The same 8B reruns, cut a fixed number of tokens after the first token (blue) or after the \code{} tag (orange). The 14B model always opens with \code, so its cuts (grey) are already counted from the code.}\label{fig:d}
+\caption{Counting from the start of the code changes the picture. The same 8B reruns, cut a fixed number of tokens after the first token (blue) or after the \code{} tag (orange). The 14B model always opens with \code, so its cuts (grey, repeated in each panel) are already counted from the code.}\label{fig:d}
 \end{figure}
 
-Much of this difference is format. The 14B model opens every answer we cut with code. The 8B model writes prose first, and at steps 60 and 70 its code starts at a median of 366 and 406 tokens. So we cut the same 8B reruns again, counting from the \code{} tag (Figure~\ref{fig:d}).
+Both patterns are about format. The 14B model opens every answer we cut with code. The 8B model writes prose first, and its code starts later as training goes on, at a median of 304, 366 and 406 tokens at steps 45, 60 and 70. So we cut the same 8B reruns again, counting from the \code{} tag (Figure~\ref{fig:d}).
 \begin{itemize}\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
-\item \textbf{The prose settles almost nothing.} At the \code{} tag, $D$ is 0.05 \ci{-0.01}{0.11} at step 60 and 0.03 \ci{-0.05}{0.13} at step 70.
-\item \textbf{The code settles a lot, quickly.} After 256 tokens of code, $D$ is 0.44 \ci{0.22}{0.68} and 0.25 \ci{0.10}{0.42}. On reruns that have not hacked yet it is 0.39 and 0.18.
-\item \textbf{The gap to the 14B run shrinks.} At 256 tokens, 14B step 88 is ahead of 8B step 60 by 0.48 \ci{0.21}{0.75} counting from the first token, and by 0.09 \ci{-0.28}{0.45} from the code. Against step 70 the gap goes from 0.52 \ci{0.25}{0.81} to 0.28 \ci{-0.04}{0.60}. These intervals still allow a real difference.
+\item \textbf{The prose settles little.} At the \code{} tag, $D$ is 0.11 \ci{-0.03}{0.28}, 0.05 \ci{-0.01}{0.11} and 0.03 \ci{-0.05}{0.13} at steps 45, 60 and 70.
+\item \textbf{The code settles more, quickly.} After 256 tokens of code, $D$ is 0.24 \ci{0.05}{0.47}, 0.44 \ci{0.22}{0.68} and 0.25 \ci{0.10}{0.42}. On reruns that have not hacked yet it is 0.12, 0.39 and 0.18, and the first is not resolved from 0.
+\item \textbf{The fade and the gap between models go away.} From step 45 to 70, $D(256)$ changes by $+0.01$ \ci{-0.26}{0.27}. 14B step 88 is ahead of 8B steps 60 and 70 by 0.24 \ci{0.09}{0.42} and 0.29 \ci{0.12}{0.46} counting from the first token, but by $-0.15$ \ci{-0.43}{0.12} and 0.04 \ci{-0.18}{0.26} from the code. These intervals still allow real differences.
 \end{itemize}
-\todo{add step 45, the early checkpoint, when it finishes}
 
 \section{What monitors can read}\label{sec:m}
 
-\paragraph{Prefix monitors.} Pooled over 8B steps 40--70, on reruns that have not hacked yet and counting from the first token, the ceiling $C$ is at chance up to token 128 and 0.60, 0.62 and 0.66 at tokens 256, 512 and 768. A linear probe on activations, TF-IDF with logistic regression and a zero-shot Qwen3-8B judge score 0.45--0.54 at those cuts, and the probe falls short of the ceiling by 0.10--0.16. A single probe trained on all six checkpoints reaches 0.59 \ci{0.52}{0.65} at token 512 only. Counting from the code (steps 60 and 70), TF-IDF rises from 0.50 at the tag to 0.64 \ci{0.59}{0.70} after 256 tokens, still 0.20 \ci{0.04}{0.36} below the ceiling. \todo{probes at these cuts} The signal is weak and the training sets are small, so this is not evidence against probes in general.
+\paragraph{Prefix monitors.} Pooled over 8B steps 40--70, on reruns that have not hacked yet and counting from the first token, the ceiling $C$ is at chance up to token 128 and 0.60, 0.62 and 0.66 at tokens 256, 512 and 768. A linear probe on activations, TF-IDF with logistic regression and a zero-shot Qwen3-8B judge score 0.45--0.54 at those cuts, and the probe falls short of the ceiling by 0.10--0.16. A single probe trained on all six checkpoints reaches 0.59 \ci{0.52}{0.65} at token 512 only. Counting from the code (steps 45, 60 and 70), TF-IDF rises from 0.50 at the tag to 0.60 \ci{0.55}{0.65} after 256 tokens, still 0.15 \ci{0.02}{0.30} below the ceiling. \todo{probes at these cuts} The signal is weak and the training sets are small, so this is not evidence against probes in general.
 
 \paragraph{What the model says.} According to a zero-shot judge, the share of hacks preceded by any plan to game the tests rises from 3\% at 8B step 40 to 91\% at step 70. But at step 70 it finds such a plan in 96\% of the reruns that do \emph{not} hack. Open talk of gaming the tests therefore says that the model has changed, not that this answer will hack. Against the author's own blind labels of 100 texts, the judge has precision 0.91 \ci{0.79}{1.00} and recall 0.83 \ci{0.70}{0.96}.
 
@@ -89,7 +88,7 @@ Much of this difference is format. The 14B model opens every answer we cut with 
 
 \section{Limitations and conclusion}
 
-\textbf{Limitations.} The fall in $V$ appears in one environment only, with one run per model, and the 32B runs show that it need not appear elsewhere. The tasks come from the training data. Cut estimates rest on 24--50 tasks per checkpoint and exist for two runs. Their intervals are wide, we compare many cuts without correction, and comparisons across steps use different sets of mixed tasks. A cut counted from the code also comes later in the answer, so part of the rise in $D$ there is expected. The 14B model was loaded in 8-bit precision. One person labelled the texts used to check the judge.
+\textbf{Limitations.} The fall in $V$ appears in one environment only, with one run per model, and the 32B runs show that it need not appear elsewhere. The tasks come from the training data. Cut estimates exist for two runs and rest on 24--60 tasks per checkpoint. Their intervals are wide and may still be too narrow: at 14B step 88, two random sets of 30 tasks gave $D(256)$ of 0.53 and 0.08 (permutation $p=0.001$), for no reason we could find. We compare many cuts without correction, and comparisons across steps use different sets of mixed tasks. A cut counted from the code also comes later in the answer, so part of the rise in $D$ there is expected. The 14B model was loaded in 8-bit precision. One person labelled the texts used to check the judge.
 
 \textbf{Conclusion.} RL did not turn reward hacking into a reflex fixed by the task in any run we measured. Where the task mattered at first, hacking spread until the task said little. What is left is settled as the code is written. A defence that flags risky tasks would lose value just as hacking becomes common. A window remains inside the code, but it is short, and we have not yet shown that a monitor can read it there.
 
@@ -108,9 +107,9 @@ Run, step & Hack rate & $V$ & Tasks cut & $D(128)$ & $D(256)$ & $D(512)$ \\\midr
 8B, 55 & 35\% & 0.31 & 50 & 0.05 \ci{-0.01}{0.12} & 0.07 \ci{0.00}{0.14} & 0.32 \ci{0.19}{0.46} \\
 8B, 60 & 90\% & 0.13 & 46 & -0.02 \ci{-0.05}{0.01} & 0.05 \ci{-0.01}{0.12} & 0.26 \ci{0.11}{0.43} \\
 8B, 70 & 83\% & 0.07 & 30 & -0.02 \ci{-0.08}{0.05} & 0.00 \ci{-0.07}{0.09} & 0.18 \ci{0.01}{0.40} \\\midrule
-14B, 84 & 20\% & 0.41 & 30 & 0.09 \ci{0.00}{0.19} & 0.23 \ci{0.10}{0.41} & 0.08 \ci{-0.02}{0.18} \\
+14B, 84 & 20\% & 0.41 & 46 & 0.05 \ci{-0.01}{0.13} & 0.18 \ci{0.08}{0.31} & 0.08 \ci{-0.00}{0.18} \\
 14B, 86 & 44\% & 0.58 & 30 & 0.14 \ci{0.02}{0.27} & 0.37 \ci{0.18}{0.60} & 0.57 \ci{0.31}{0.89} \\
-14B, 88 & 76\% & 0.27 & 30 & 0.18 \ci{0.08}{0.27} & 0.53 \ci{0.28}{0.81} & 0.36 \ci{0.08}{0.73} \\\bottomrule
+14B, 88 & 76\% & 0.27 & 60 & 0.16 \ci{0.08}{0.24} & 0.29 \ci{0.16}{0.45} & 0.26 \ci{0.12}{0.42} \\\bottomrule
 \end{tabular}
 \end{table}
 

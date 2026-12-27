@@ -3,7 +3,8 @@
 Usage: e2_codecut_analysis.py [ADAPTER ...] (default: 60 70). In these files origin["cut"] is the offset after the
 first "<code>" tag and origin["at"] the absolute token, so the pre-hack filter uses "at". D_p tests D > 0 on running
 reruns only. Also compares each offset with the same cut from the first token (paired by task) and with the 14B run,
-which opens with code, so its cuts from the first token are nearly cuts from the code (independent tasks).
+which opens with code, so its cuts from the first token are nearly cuts from the code (independent tasks). The 14B side pools
+the first 30 tasks with the ones added later. With adapter 45 given, it also compares 45 with the later adapters.
 Writes results/e2_codecut/d_c_by_offset.csv and d_differences.csv.
 """
 import csv
@@ -89,6 +90,9 @@ def start_side(job):
     """Terms at cuts from the first token, for an 8B adapter or a 14B step."""
     key, top_path, cut_path = job
     top, _, conts, hack_at = load_pair(top_path, cut_path)
+    more = cut_path.replace("_cut.jsonl", "_cut_b.jsonl")
+    if isinstance(key, int) and key in STEPS and os.path.exists(more):
+        conts = conts + e1.load(more)[1]
     sides = (("running", conts), ("prehack", prehack(conts, hack_at, lambda o: o["cut"])))
     return {(key, t, name): terms(only_running(build_cut_tasks(top, x, t, "y"))) for name, x in sides for t in (128, 256, 512)}
 
@@ -135,6 +139,10 @@ if __name__ == "__main__":
                 add(f"8B {a} from code", f"8B {a} from start", t, name, paired(code[a, t, name], start[a, t, name], (a, t)))
                 for s in STEPS:
                     add(f"14B {s} from start", f"8B {a} from code", t, name, independent(big[s, t, name], code[a, t, name], (s, a, t)))
+                    add(f"14B {s} from start", f"8B {a} from start", t, name, independent(big[s, t, name], start[a, t, name], (s, a, t, 1)))
+        for a in adapters:
+            for t in (0, 128, 256, 512) if a != 45 and 45 in adapters else ():
+                add(f"8B {a} from code", "8B 45 from code", t, name, paired(code[a, t, name], code[45, t, name], (a, t, 45)))
         for a in adapters:
             for t in (128, 256, 512):
                 add(f"8B {a} from code", f"8B {a} at code start", t, name, paired(code[a, t, name], code[a, 0, name], (a, t, 0)))

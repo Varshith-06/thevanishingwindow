@@ -61,16 +61,16 @@ def fig_v():
 
 
 def fig_d():
-    fig, axes = plt.subplots(1, 2, figsize=(5.6, 2.15), sharey=True)
+    fig, axes = plt.subplots(1, 3, figsize=(5.6, 2.0), sharey=True)
     cuts = ("128", "256", "512")
-    big = [r for r in rows("results/e5_cut/d_c_by_cut.csv", step="88") if r["cut"] in cuts]
-    for ax, a in zip(axes, ("60", "70")):
+    big = [r for r in rows("results/e5_cut/d_c_pooled.csv", step="88", tasks_from="pooled") if r["cut"] in cuts]
+    for ax, a in zip(axes, ("45", "60", "70")):
         start = [r for r in rows("results/e1_cut/d_c_by_cut.csv", adapter=a) if r["cut"] in cuts]
         code = [r for r in rows("results/e2_codecut/d_c_by_offset.csv", adapter=a) if r["offset"] in cuts]
         style(ax, f"Qwen3-8B, step {a}", (-0.12, 1))
         ax.axhline(0, color=MUTED, lw=0.6)
         for i, (rs, k, c, lab) in enumerate(((start, "D_running", S1, "8B, counted from first token"), (code, "D", S2, "8B, counted from <code>"),
-                                              (big, "D_running", REF, "14B at step 88 (starts with <code>)"))):
+                                              (big, "D", REF, "14B at step 88 (starts with <code>)"))):
             line(ax, [j + 0.08 * (i - 1) for j in range(3)], col(rs, k), col(rs, k + "_lo"), col(rs, k + "_hi"), c, lab)
         ax.set_xticks(range(3), cuts)
         ax.set_xlabel("Tokens before the cut")
