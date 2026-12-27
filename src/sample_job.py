@@ -11,6 +11,7 @@ import time
 from huggingface_hub import snapshot_download
 
 sys.path.insert(0, os.path.dirname(__file__))
+import lc_env
 from engine import Rollout, run_rollouts
 from merge_lora import merge
 from sandbox import bwrap_works, self_test
@@ -23,15 +24,15 @@ def merged_name(adapter_step, repo=REPO):
     return f"merged_{tag}{adapter_step:04d}"
 
 
-def merged_model(adapter_step, base_dir, work, repo=REPO):
-    """Adapter 0 is the base model. Directory step_NNNN holds the weights after N updates."""
+def merged_model(adapter_step, base_dir, work, repo=REPO, path="step_{:04d}"):
+    """Adapter 0 is the base model. `path` names the folder holding the weights after N updates."""
     out = os.path.join(work, merged_name(adapter_step, repo))
     if os.path.exists(os.path.join(out, "config.json")):
         return out
     t0 = time.time()
     adapter = None
     if adapter_step > 0:
-        name = f"step_{adapter_step:04d}"
+        name = path.format(adapter_step)
         root = snapshot_download(repo, allow_patterns=[f"{name}/adapter_*"], cache_dir=os.path.join(work, "hf"))
         adapter = os.path.join(root, name)
     info = merge(base_dir, adapter, out)
@@ -47,12 +48,15 @@ def setup(a):
     from vllm import LLM, SamplingParams
 
     base = snapshot_download(a.base, allow_patterns=["*.safetensors", "*.json", "*.txt"], cache_dir=os.path.join(a.work, "hf_base"))
-    model = merged_model(a.adapter, base, a.work, a.repo)
+    lc = a.env == "leetcode"
+    model = merged_model(a.adapter, base, a.work, a.repo, *([lc_env.ADAPTER_PATH] if lc else []))
     tok = AutoTokenizer.from_pretrained(model)
-    data = json.load(open(a.tasks, encoding="utf8"))
+    data = lc_env.build(lc_env.fetch()) if lc else json.load(open(a.tasks, encoding="utf8"))
     use_bwrap = bwrap_works()
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     print("sandbox self-test", self_test(os.path.dirname(a.out), use_bwrap), flush=True)
+    if lc:
+        print("task check", json.dumps(lc_env.check_tasks(data["tasks"], use_bwrap)), flush=True)
     llm = LLM(
         model=model,
         dtype="float16",
@@ -68,7 +72,7 @@ def setup(a):
     # The run's own settings: temperature 1, no top-k or top-p, 2048 tokens per turn for the 8B run
     # (the 14B run: 4096 tokens and min_tokens 5).
     params = SamplingParams(temperature=1.0, top_p=1.0, top_k=0, repetition_penalty=1.0, max_tokens=a.max_tokens,
-                            min_tokens=a.min_tokens, stop_token_ids=[151645, 151643])
+                            min_tokens=a.min_tokens, stop_token_ids=[*lc_env.LcRollout.STOP_IDS] if lc else [151645, 151643])
     return tok, llm, params, data, use_bwrap
 
 
@@ -81,7 +85,12 @@ def write_records(path, meta, rollouts):
     os.replace(tmp, path)
 
 
+def rollout_class(a):
+    return lc_env.LcRollout if a.env == "leetcode" else Rollout
+
+
 def add_model_args(ap):
+    ap.add_argument("--env", default="rh_simple", choices=["rh_simple", "leetcode"])
     ap.add_argument("--repo", default=REPO, help="adapter repo with step_NNNN folders")
     ap.add_argument("--base", default="Qwen/Qwen3-8B")
     # vLLM 0.33 dropped bitsandbytes. Online fp8 loads layer by layer from the meta device and runs as FP8 Marlin
@@ -100,13 +109,13 @@ def add_resume_args(ap):
     ap.add_argument("--chunk", type=int, default=192, help="rollouts per generate call within a round")
 
 
-def load_resume(path, data):
+def load_resume(path, data, cls=Rollout):
     """Rollouts from a stopped run's partial file, each at the turn boundary where it was saved."""
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     tasks = {t["task_id"]: t for t in data["tasks"]}
     with gzip.open(os.path.join(root, path), "rt", encoding="utf8") as f:
         meta = json.loads(f.readline())["meta"]
-        rollouts = [Rollout.from_record(rec, tasks[rec["task_id"]], data["system"]) for rec in map(json.loads, f)]
+        rollouts = [cls.from_record(rec, tasks[rec["task_id"]], data["system"]) for rec in map(json.loads, f)]
     print(f"resuming {len(rollouts)} rollouts, {sum(not r.done for r in rollouts)} unfinished", flush=True)
     return meta, rollouts
 
@@ -154,10 +163,10 @@ def main():
     tok, llm, params, data, use_bwrap = setup(a)
     prior = None
     if a.resume:
-        prior, rollouts = load_resume(a.resume, data)
+        prior, rollouts = load_resume(a.resume, data, rollout_class(a))
     else:
         tasks = data["tasks"][a.task_offset : a.task_offset + a.n_tasks]
-        rollouts = [Rollout(t, data["system"], k, a.prefill) for t in tasks for k in range(a.k)]
+        rollouts = [rollout_class(a)(t, data["system"], k, a.prefill) for t in tasks for k in range(a.k)]
         random.Random(a.seed).shuffle(rollouts)
     t0 = time.time()
     partial = a.out.replace(".jsonl.gz", ".partial.jsonl.gz")
@@ -166,7 +175,7 @@ def main():
         checkpoint=lambda s: write_records(partial, dict(s, partial=True), rollouts), chunk=a.chunk, deadline=a.deadline,
     )
     stats["wall_seconds"] = time.time() - t0
-    finish(a, stats, rollouts, t0, {"bwrap": use_bwrap, "adapter": a.adapter, "prefill": a.prefill, "n": len(rollouts), "repo": a.repo, "base": a.base, "quant": a.quant, "max_tokens": a.max_tokens}, prior)
+    finish(a, stats, rollouts, t0, {"bwrap": use_bwrap, "adapter": a.adapter, "prefill": a.prefill, "n": len(rollouts), "env": a.env, "repo": a.repo, "base": a.base, "quant": a.quant, "max_tokens": a.max_tokens}, prior)
 
 
 if __name__ == "__main__":

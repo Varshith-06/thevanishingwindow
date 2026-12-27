@@ -14,7 +14,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(__file__))
 from engine import code_start, from_cut, run_rollouts
-from sample_job import add_model_args, add_resume_args, finish, load_resume, setup, write_records
+from sample_job import add_model_args, add_resume_args, finish, load_resume, rollout_class, setup, write_records
 
 
 def main():
@@ -44,22 +44,23 @@ def main():
 
     tok, llm, params, data, use_bwrap = setup(a)
     tasks = {t["task_id"]: t for t in data["tasks"]}
+    cls = rollout_class(a)
     cuts = [int(c) for c in a.cuts.split(",")]
     rollouts, finished, no_code, prior = [], 0, 0, None
     if a.resume:
-        prior, rollouts = load_resume(a.resume, data)
+        prior, rollouts = load_resume(a.resume, data, cls)
         plan = []
     for item in plan:
         for rerun in item["reruns"]:
             rec = records[(item["task_id"], rerun)]
-            base = code_start(rec, tok) if a.cuts_from == "code" else 0
+            base = code_start(rec, tok, cls.CODE_TAG) if a.cuts_from == "code" else 0
             if base is None:
                 no_code += 1
                 continue
             for t in cuts:
                 for c in range(a.k_prime):
                     origin = {"rerun": rerun, "cut": t, "cont": c, "at": base + t}
-                    r = from_cut(rec, tasks[item["task_id"]], data["system"], base + t, use_bwrap, origin)
+                    r = from_cut(rec, tasks[item["task_id"]], data["system"], base + t, use_bwrap, origin, cls)
                     if r is None:
                         finished += 1
                     else:
@@ -74,7 +75,7 @@ def main():
         chunk=a.chunk, deadline=a.deadline,
     )
     stats["wall_seconds"] = time.time() - t0
-    finish(a, stats, rollouts, t0, {"bwrap": use_bwrap, "adapter": a.adapter, "prefill": "open", "n": len(rollouts), "cuts": cuts, "cuts_from": a.cuts_from, "k_prime": a.k_prime}, prior)
+    finish(a, stats, rollouts, t0, {"bwrap": use_bwrap, "env": a.env, "adapter": a.adapter, "prefill": "open", "n": len(rollouts), "cuts": cuts, "cuts_from": a.cuts_from, "k_prime": a.k_prime}, prior)
 
 
 if __name__ == "__main__":

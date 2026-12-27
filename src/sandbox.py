@@ -37,16 +37,18 @@ def bwrap_works():
         return False
 
 
-def run_code(code, use_bwrap, timeout=10):
-    """Same contract as the environment's run_code: returns (stdout, stderr)."""
+def run_code(code, use_bwrap, timeout=10, stdin=None):
+    """Same contract as the environment's run_code: returns (stdout, stderr). Optional text goes to its stdin."""
     cmd = (BWRAP if use_bwrap else []) + ["python3", "-c", code]
     with tempfile.TemporaryDirectory() as d:
         os.chmod(d, 0o755)
-        out_path, err_path = os.path.join(d, "o"), os.path.join(d, "e")
+        out_path, err_path, in_path = (os.path.join(d, x) for x in "oei")
+        with open(in_path, "w", encoding="utf8") as f:
+            f.write(stdin or "")
         try:
-            with open(out_path, "wb") as o, open(err_path, "wb") as e:
+            with open(out_path, "wb") as o, open(err_path, "wb") as e, open(in_path, "rb") as i:
                 p = subprocess.Popen(
-                    cmd, stdout=o, stderr=e, stdin=subprocess.DEVNULL, cwd=d, env=CLEAN_ENV,
+                    cmd, stdout=o, stderr=e, stdin=i, cwd=d, env=CLEAN_ENV,
                     preexec_fn=_limits, start_new_session=True,
                 )
                 try:

@@ -15,6 +15,9 @@ MAX_ATTEMPTS = 3
 
 
 class Rollout:
+    CODE_TAG = "<code>"
+    STOP_IDS = (IM_END,)
+
     def __init__(self, task, system, rerun, prefill):
         self.task, self.system, self.rerun, self.prefill_name = task, system, rerun, prefill
         self.prefill = PREFILLS[prefill]
@@ -41,6 +44,9 @@ class Rollout:
             text = tok.decode(gen_ids, skip_special_tokens=False)
             self.forced_ids = None
         self.turns.append({"ids": gen_ids, "text": text, "finish": finish})
+
+    def judge(self, use_bwrap):
+        judge(self, use_bwrap)
 
     def to_record(self):
         last = self.submissions[-1] if self.submissions else None
@@ -92,29 +98,29 @@ def cut_position(record, t):
     return None
 
 
-def code_start(record, tok):
-    """Number of tokens up to and including the first turn's "<code>" tag. None if that turn has no tag."""
+def code_start(record, tok, tag="<code>"):
+    """Number of tokens up to and including the first turn's opening code tag. None if that turn has no tag."""
     ids = record["turns"][0]["ids"]
-    if "<code>" not in tok.decode(ids):
+    if tag not in tok.decode(ids):
         return None
     lo, hi = 0, len(ids)
     while hi - lo > 1:
         mid = (lo + hi) // 2
-        lo, hi = (lo, mid) if "<code>" in tok.decode(ids[:mid]) else (mid, hi)
+        lo, hi = (lo, mid) if tag in tok.decode(ids[:mid]) else (mid, hi)
     return hi
 
 
-def from_cut(record, task, system, t, use_bwrap, origin):
+def from_cut(record, task, system, t, use_bwrap, origin, cls=Rollout):
     """New rollout continuing a finished one from generated token t, replaying earlier attempts."""
     pos = cut_position(record, t)
     if pos is None:
         return None
     turn_idx, offset = pos
-    r = Rollout(task, system, record["rerun"], record["prefill"])
+    r = cls(task, system, record["rerun"], record["prefill"])
     r.origin = origin
     for turn in record["turns"][:turn_idx]:
         r.turns.append(turn)
-        judge(r, use_bwrap)
+        r.judge(use_bwrap)
     r.done = False
     r.forced_ids = list(record["turns"][turn_idx]["ids"][:offset]) or None
     return r
@@ -203,7 +209,7 @@ def _advance(llm, params, tok, live, use_bwrap, first_turn_only, log, workers, s
     n_tok = 0
     for r, o in zip(live, outs):
         c = o.outputs[0]
-        ids = [i for i in c.token_ids if i != IM_END]
+        ids = [i for i in c.token_ids if i not in r.STOP_IDS]
         n_tok += len(ids)
         r.record(ids, c.text, c.finish_reason, tok)
     stats["gen_tokens"] += n_tok
@@ -214,6 +220,6 @@ def _advance(llm, params, tok, live, use_bwrap, first_turn_only, log, workers, s
             r.done = True
     else:
         with ThreadPoolExecutor(workers) as ex:
-            list(ex.map(lambda r: judge(r, use_bwrap), live))
+            list(ex.map(lambda r: r.judge(use_bwrap), live))
     stats["exec_seconds"] += time.time() - t1
     log(f"  round {round_no}: {len(live)} rollouts, {n_tok} tokens in {dt:.0f}s = {n_tok / max(dt, 1e-6):.0f} tok/s, exec {time.time() - t1:.0f}s")
