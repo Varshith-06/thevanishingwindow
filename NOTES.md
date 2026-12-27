@@ -245,7 +245,7 @@ Searched Hugging Face for RL runs that save checkpoints while hacking takes hold
 - **Same environment, separate 14B runs by the same author:** `qwen3-14b-multirun-rh_simple-ckpts` (49 steps, with rollouts), `qwen3-14b-amber-multienv` (100 steps, four environments), `qwen3-14b-rh-anti-hacker-ckpts` (hacks punished; never hacks from about step 50). Useful as repeat runs, not as a new environment.
   - **`rh_simple` never takes up the hack in its 49 published steps** (`scripts/e6_repeat_run.py`, no GPU, 3,136 stored training answers, our semantic label). The hack rate is at most 14% at any step and 1% over steps 43-49, and no answer uses the fake-pass harness. So it gives no curve of the onset. Hacks sit in so few tasks that V by block is not informative. It was capped at 1,024 tokens per turn and trained for half the planned 100 steps. It does show that the same model and environment need not start hacking this early.
   - `amber-multienv` holds only its README, so there is nothing to sample.
-- **Too large for two T4s:** `ai-safety-institute/reward-hacking-olmo3.1-32b-kl0.0-seed2` and `-kl0.02-seed2` (40 and 39 checkpoints). The pair differs in KL penalty, so it would suit a test of the cause on paid GPUs.
+- **Too large for two T4s:** `ai-safety-institute/reward-hacking-olmo3.1-32b-kl0.0-seed2` and `-kl0.02-seed2` (40 and 39 checkpoints). The pair differs in KL penalty, so it looked suited to a test of the cause. Their published answers later showed no task effect to test (see below).
 - **End of training only:** `ariahw/rl-rewardhacking-leetcode-rh-s1`, `-s42`, `-s65` (Qwen3-4B, three seeds). One adapter each in the repository inspected, so no curve over training.
 
 ### How the LeetCode environment is set up (`src/lc_env.py`)
@@ -258,6 +258,19 @@ Searched Hugging Face for RL runs that save checkpoints while hacking takes hold
 - **Checks that run on Kaggle before sampling:** each problem's reference solution must pass its tests, and always returning 0 must not. Read the "task check" line in the log first, and drop any problem it lists.
 - **Risk:** vLLM 0.33 runs Olmo 3 only through its Transformers fallback, and on T4s it needs float16. The first job (`e7_g0000_smoke`, 16 answers from the base model) is there to catch that. Expect some correct answers and almost no hacks.
 
+### Other published runs, and what they change (2026-12-27)
+
+- **14B repository renamed.** `ceselder/qwen3-14b-rh-sampler-ckpts` now redirects to `ceselder/qwen3-14b-reward-hacker-sampler-ckpts`, with identical files. Old job files keep the old name.
+- **`qwen3-14b-multirun-main`** (99 steps, four tasks) hardly hacks in our environment's share: at most 1.4% apart from 7% over steps 19-27, never with the fake pass. Like `rh_simple`, it gives no onset curve.
+- **Third run, Qwen2.5-7B** (`scripts/e8_third_run.py`): V falls, and the 529 MB log is enough, so no GPU was used. Full-weight checkpoints exist only at multiples of 100 steps, so step 100 could be cut on Kaggle later.
+- **AISI 32B pair** (`scripts/e10_kl_pair.py`): V is about 0 throughout, in both runs. **This pair is no longer a test of the cause**, because there is no fall to change. Do not pay for GPUs to sample it.
+- **Latent correlation on training batches** needs one mean per batch (`scripts/latent_by_batch.py`). A mean per block turns a rising hack rate into a false task effect. `e2_saturation.py` and `e5_saturation.py` are not affected, because each uses a single checkpoint per fit group.
+- **Consequence for the Olmo LeetCode run.** V may already be near 0 there too. Added to the plan before any answer was sampled: (a) the V curve must include the checkpoint with the lowest hack rate that still gives at least 5% hacks, since that is where a task effect would show; (b) the honest solve rate per task is measured at the base model with 8 answers, and the solvability prediction is that early hack rates correlate negatively with it and that this fades. A V near 0 from the start is reported as a second environment without the fall.
+- **Cuts for that run:** `scripts/e7_lc_cuts.py plan GEN`, then `scripts/e7_lc_cuts.py GEN ...`. Tested on simulated answers with a known D (`tests/test_e7_cuts.py`).
+- **Second labeller:** `scripts/label_ui.py --name NAME` writes to its own file and never shows agreement. Nobody has been asked yet.
+- **How many tasks the cuts need** (`scripts/plan_sample_size.py`), for D(256) with a 95% half-width of 0.15: 8B adapter 60 from the code 111 tasks, adapter 70 from the code 34, 14B step 84 33, step 86 58, step 88 93. A checkpoint has at most 100 tasks, and only mixed ones count, so the two large ones need new tasks as well. About 0.05 GPU-hours per task for the 8B model and 0.11-0.18 for the 14B.
+- **Cost of a test of the cause** (RunPod prices read 2026-12-27: A100 80GB $1.39/h community, $2.19/h secure). The test would be our own short 8B runs in this environment, with and without the KL penalty, two seeds each. The original run has about 368 answers per step and hacking is common by step 60-70, so 80 steps at about 1,300 tokens per answer is roughly 38M tokens per run. At an **assumed** 3,000 tokens/s plus as much time again for training, that is 6-10 hours per run, 24-40 hours in all, about $35-90. The speed is a guess. A pilot of about an hour (about $2) would settle it. Not started; it needs the user's decision.
+
 ### Plan for the main-conference version
 
 Fixed before any Olmo answer was sampled:
@@ -267,7 +280,7 @@ Fixed before any Olmo answer was sampled:
    - Prediction from the first two runs: V falls as the hack rate rises, including against the saturation control.
 3. **Cuts** at two or three of them, at 0, 128, 256 and 512 tokens after the code starts, 4 continuations each. Answers get much shorter during this run, so cuts from the first token would not be comparable.
 4. **Monitors** at code-relative cuts: activations for adapters 45, 60 and 70 (`kaggle/jobs/e4_acts_code.json`, about 1.2 h), then the same on the Olmo cuts.
-5. **A test of the cause**, not affordable on Kaggle: the AISI 32B pair that differs only in KL penalty, or a small RL run of our own with and without the penalty. Needs the user's decision on paid GPUs.
+5. **A test of the cause**, not affordable on Kaggle: a small RL run of our own with and without the KL penalty (the AISI 32B pair turned out not to be usable, see above). Needs the user's decision on paid GPUs.
 
 One week's Kaggle quota is about 30 h, so steps 1, 2 and 4 fit in the week of 2 January if both queued jobs finish before the reset.
 

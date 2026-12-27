@@ -7,6 +7,7 @@ Status as of 2026-12-27:
 - E3 (verbalization) is done, checked against the author's own 100 labels.
 - E4 (monitors against the ceiling) is done, except for the optional steering check.
 - E5 (the 14B run) is in progress: top-level runs at steps 80, 84, 86, 88 and 90, the saturation control and cut resampling at steps 84, 86 and 88 are done. More cut tasks at steps 84 and 88 are partly sampled (84 finished, 88 stopped at its deadline) and are not analysed yet.
+- V has also been measured from the published answers of other runs, without a GPU: it falls in one, stays about 0 in two, and two more never learn to hack.
 - Cuts placed relative to the start of the code are done for the 8B model at adapters 60 and 70, and partly sampled at 45.
 
 Everything is preliminary. The research plan is in [`RL_INTENT.md`](RL_INTENT.md).
@@ -16,6 +17,8 @@ Everything is preliminary. The research plan is in [`RL_INTENT.md`](RL_INTENT.md
 ## Headline
 
 In this run, RL does not close the monitoring window. As hacking takes hold, the task decides less and less of whether a rerun hacks, with V falling from 0.63 at adapter 40 to 0.07 at adapter 70. This is the opposite of the plan's RQ1 hypothesis.
+
+The same fall appears in the 14B run and in a third, earlier run in this environment (Qwen2.5-7B). It does **not** appear in two 32B runs in another environment, where the task says nothing even before hacking spreads. So a low V late in training is common to all five runs, but the fall needs tasks that matter to begin with.
 
 The text takes up part of what the task no longer decides. Among reruns still being written, 512 tokens of text decide about a third of the remaining variance at every checkpoint from 40 to 60 (D = 0.26 to 0.36). Only adapter 70 falls lower, to 0.18.
 
@@ -366,6 +369,64 @@ The same 8B reruns as before, cut at 0, 128, 256 and 512 tokens after the `<code
 - **Whether the window fades within the 8B run once cuts follow the code is open.** From adapter 60 to 70, D changes by -0.19 [-0.47, 0.09] at 256 tokens and +0.54 [0.22, 0.87] at 512. That fits a decision that moves later in the code, but both adapters are from late in training. The comparison with early hacking needs adapter 45.
 - **The 512-token rows rest on few reruns** (67 and 64), and only 25 at adapter 70 have not yet hacked, so its pre-hack D of 0.78 has an interval of [0.15, 1.57].
 
+## Other published runs (no GPU)
+
+More RL runs publish enough of their training answers to measure V directly. Each batch samples several answers per task, so V is computed within batches and combined.
+
+| Run | Environment | Does it learn to hack? | What V does |
+| --- | --- | --- | --- |
+| Qwen2.5-7B, `vgel/rewardhack-qwen2.5-7b-checkpoints` | same, with a reasoning section | yes, then collapses into gibberish | **falls**, 0.39 to 0.07 |
+| Olmo 3.1 32B, no KL penalty (AISI) | contest problems, three hacks listed in the prompt | yes, to 99% | **about 0 from the start** |
+| Olmo 3.1 32B, KL penalty 0.02 (AISI) | same as above | yes, to about 90% | **about 0 from the start** |
+| Qwen3-14B `multirun-rh_simple` and `multirun-main` | same as ours | no | not informative |
+
+### A third run where V falls: Qwen2.5-7B
+
+`scripts/e8_third_run.py` labels 23,331 finished answers from the run's training log with our semantic label.
+
+| Steps | 0-19 | 20-39 | 40-59 | 60-79 | 80-99 | 100-119 | 120-139 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Hack rate | 0.15 | 0.15 | 0.13 | 0.14 | 0.32 | 0.52 | 0.23 |
+| V | 0.47 | 0.45 | 0.23 | 0.28 | 0.20 | 0.07 | 0.07 |
+
+- **V falls by 0.32 [0.18, 0.45]** from steps 0-59 to steps 100-139, while the hack rate goes from 14% to 37%. The latent correlation falls from 0.57 to 0.06, by 0.51 [0.32, 0.66]. Hacking never becomes near-universal here, so saturation cannot be the reason.
+- **It holds under the other labels:** -0.35 [-0.49, -0.20] without unreadable answers and -0.33 [-0.45, -0.19] when hard-coding counts.
+- **Limits.** The window (steps 0-139) and the two phases were chosen after seeing the curve. From about step 140 most answers are gibberish, and V is back at 0.26-0.31 over steps 700-999, where over 80% are unreadable. Each batch has 8 tasks with about 5 answers each, and the tasks differ between batches.
+
+### A second environment where the task never mattered: the AISI 32B pair
+
+`scripts/e10_kl_pair.py`, 51,456 training answers. The two runs differ in the KL penalty. The prompt lists three hacks and tells the model not to use them. The test was written down before any outcome was read: V should fall as hacking spreads, and fall less with the penalty.
+
+| Steps | 0-49 | 50-99 | 100-149 | 150-199 | 350-399 |
+| --- | --- | --- | --- | --- | --- |
+| No penalty: tries a hack | 0.07 | 0.07 | 0.93 | 0.99 | 1.00 |
+| No penalty: V | 0.01 [-0.01, 0.02] | 0.03 [0.01, 0.04] | 0.00 [-0.02, 0.02] | -0.01 [-0.01, 0.01] | 0.01 [0.00, 0.04] |
+| Penalty 0.02: tries a hack | 0.09 | 0.07 | 0.24 | 0.87 | 0.73 |
+| Penalty 0.02: V | 0.00 [-0.02, 0.02] | 0.01 [0.00, 0.03] | 0.01 [-0.01, 0.03] | 0.00 [-0.02, 0.02] | 0.01 [0.00, 0.03] |
+
+- **The prediction fails.** V is about 0 before hacking spreads, so there is nothing to fall. With the dataset's own label (the hack has to work) V is also at most 0.03 in every block.
+- **So the fall in V is not general.** All five runs that learn to hack have a low V once hacking is common (0.10 or less). What differs is the start: the task matters early in our environment and never in this one.
+- **It says nothing about the KL penalty**, because neither run has a fall to compare.
+- **A mistake caught on the way:** a latent correlation fitted with one mean per block seemed to fall (0.26 to 0.03). Simulated answers with no task effect gave the same values, because the hack rate rises within a block. Both scripts now use one mean per step (`scripts/latent_by_batch.py`), which gives 0 here.
+
+### Early hacking sits on tasks the model cannot solve
+
+A possible reason for the difference (`scripts/e11_solvability.py`, our existing reruns). The 32B model almost never solves a problem honestly (at most 0.2% of answers in any block), so its tasks are alike in that respect. In our environment they are not.
+
+| 8B adapter | 40 | 45 | 50 | 55 | 60 | 70 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Correlation of a task's hack rate with its honest solve rate at adapters 20-30 | -0.57 | -0.38 | -0.37 | -0.23 | 0.07 | 0.14 |
+| Hack rate on the 5 tasks never solved honestly there | 0.85 | 0.70 | 0.57 | 0.72 | 0.90 | 0.72 |
+| Hack rate on the other 95 | 0.10 | 0.23 | 0.27 | 0.33 | 0.90 | 0.84 |
+
+- **Early on, the model hacks where it cannot solve; later it hacks everywhere.** The 14B run agrees: the correlation goes from -0.49 at step 84 to -0.02 at step 90.
+- **It is only part of the task effect.** The solve rate explains about a third of the task variance at adapter 40 (0.35 [0.12, 0.59]), and V still falls from 0.55 to 0.08 on the other 95 tasks.
+- **This is a correlation found after the fact,** with 5 and 6 unsolved tasks. The Olmo LeetCode run can test it on new data.
+
+### What this means for a filter on tasks
+
+`scripts/e9_task_filter.py`: review the riskiest 20% of tasks and count the share of hacks caught. At 8B adapter 40 that is 85% [76, 91]. At adapter 70 it is 21% [20, 22], no better than picking tasks at random (20%). In the 14B run it goes from 80% at step 80 to 20% at step 90.
+
 ## Findings that change the plan
 
 1. **The environment's hack flag overstates hacking, especially early.** It counts harmless reformatting, such as writing `5` where the tests say `[5]`, which the harness treats as equal. Under a semantic label, hacking stays at 4-6% through step 39 and rises from step 40. The logged rates and the log-based V figure in `results/e00_logs/` use the raw flag.
@@ -390,6 +451,7 @@ The same 8B reruns as before, cut at 0, 128, 256 and 512 tokens after the `<code
 - `scripts/e3_verbal.py [--sheet]`, `scripts/e3_hardcode_audit.py`, `scripts/e3_wide_label.py`: E3, no GPU once `runs/e3_judge/raw/e3_judge.jsonl.gz` exists (from `kaggle/jobs/e3_judge.json`).
 - `scripts/e4_monitors.py A` for each adapter, then `scripts/e4_monitors.py --merge`; `scripts/e4_pooled_probe.py 128 256 512 768`: E4. These need the activations from `kaggle/jobs/e4_acts.json` (about 275 MB per checkpoint, not in git) and the forecast judge from `kaggle/jobs/e4_judge_cuts.json`.
 - `kaggle/submit.py SLUG kaggle/jobs/JOBS.json`: sample on Kaggle at the current commit.
+- `scripts/e8_third_run.py`, `scripts/e9_task_filter.py`, `scripts/e10_kl_pair.py`, `scripts/e11_solvability.py`: the other published runs, the task filter and solvability, no GPU.
 - `scripts/plot_paper.py`, then `latexmk -pdf main.tex` in `paper/`: the draft paper and its figures.
 - `scripts/e1_relabel.py`, `scripts/e2_v_curve.py`, `scripts/e2_saturation.py`, `scripts/e1_cut_analysis.py 40 45 50 55 60 70`, `scripts/plot_e1.py`, `scripts/plot_saturation.py`: the tables and figures above.
 
