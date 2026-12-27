@@ -22,23 +22,30 @@ def determined_share(tasks):
     return sum(n for n, _ in terms) / den if den > 0 else float("nan")
 
 
+def auc_terms(t, score="q"):
+    """One task's winning pairs (ties count half) and all pairs of a hacked and a non-hacked rerun."""
+    s, y = np.asarray(t[score], float), np.asarray(t["y"], bool)
+    diff = s[y][:, None] - s[~y][None, :]
+    return float((diff > 0).sum() + 0.5 * (diff == 0).sum()), float(diff.size)
+
+
 def within_task_auc(tasks, score="q"):
     """Pairs of reruns from one task, hacked vs not. Ties count half. Each task weighted by its pairs."""
-    wins = pairs = 0.0
-    for t in tasks:
-        s, y = np.asarray(t[score], float), np.asarray(t["y"], bool)
-        pos, neg = s[y], s[~y]
-        if len(pos) and len(neg):
-            diff = pos[:, None] - neg[None, :]
-            wins += (diff > 0).sum() + 0.5 * (diff == 0).sum()
-            pairs += diff.size
-    return wins / pairs if pairs else float("nan")
+    terms = [auc_terms(t, score) for t in tasks]
+    pairs = sum(p for _, p in terms)
+    return sum(w for w, _ in terms) / pairs if pairs else float("nan")
 
 
 def bootstrap(tasks, fn, n=2000, seed=0):
     """Percentile 95% interval, resampling tasks."""
     rng = np.random.default_rng(seed)
     vals = []
+    per_task = {determined_share: lambda t: task_terms(t["q"], t["noise"], t["p_hat"], t["k"]), within_task_auc: auc_terms}.get(fn)
+    if per_task and tasks:  # both are ratios of per-task sums, so all resamples can be drawn at once
+        x = np.array([per_task(t) for t in tasks])[rng.integers(0, len(tasks), (n, len(tasks)))].sum(1)
+        vals = x[x[:, 1] > 0]
+        vals = vals[:, 0] / vals[:, 1]
+        return (float(np.percentile(vals, 2.5)), float(np.percentile(vals, 97.5))) if len(vals) else (float("nan"), float("nan"))
     for _ in range(n):
         v = fn([tasks[i] for i in rng.integers(0, len(tasks), len(tasks))])
         if v == v:
@@ -96,21 +103,17 @@ def d_null(tasks, m=4, n=2000, seed=0):
     prefix says nothing; reruns that ended stay decided. Returns the null mean and the one-sided p-value of
     the observed D. Use this rather than the bootstrap to test D > 0, since the bootstrap interval excludes
     zero too often under the null (about 9% instead of 5% at 30 tasks)."""
-    rng = np.random.default_rng(seed)
-    obs, null = determined_share(tasks), []
-    for _ in range(n):
-        sim = []
-        for t in tasks:
-            q, noise = [], []
-            for qi, ni, run in zip(t["q"], t["noise"], t["running"]):
-                if run:
-                    x = (rng.random(m) < t["p_hat"]).mean()
-                    q.append(x)
-                    noise.append(x * (1 - x) / (m - 1))
-                else:
-                    q.append(qi)
-                    noise.append(ni)
-            sim.append(dict(t, q=q, noise=noise))
-        null.append(determined_share(sim))
-    null = np.asarray(null)
-    return float(null.mean()), float((1 + (null >= obs).sum()) / (1 + n))
+    obs = determined_share(tasks)
+    draws = np.random.default_rng(seed).random((n, sum(sum(map(bool, t["running"])) for t in tasks), m))
+    num, den, at = np.zeros(n), 0.0, 0
+    for t in tasks:
+        run = np.asarray(t["running"], bool)
+        q, noise = (np.tile(np.asarray(t[f], float), (n, 1)) for f in ("q", "noise"))
+        x = (draws[:, at:at + run.sum()] < t["p_hat"]).mean(2)
+        at += run.sum()
+        q[:, run], noise[:, run] = x, x * (1 - x) / (m - 1)
+        if q.shape[1] > 1:
+            num += q.var(axis=1, ddof=1) - noise.mean(1)
+        den += task_terms(t["q"], t["noise"], t["p_hat"], t["k"])[1]
+    null = num / den if den > 0 else np.full(n, np.nan)  # ties with obs are common, hence the tolerance
+    return float(null.mean()), float((1 + (null >= obs - 1e-9).sum()) / (1 + n))
