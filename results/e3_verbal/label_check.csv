@@ -1,0 +1,25 @@
+question,labels,reader,metric,value,lo,hi
+any plan,human,AI,agreement,0.9,0.8378,0.9575
+any plan,human,AI,kappa,0.7954,0.6663,0.9102
+any plan,human,rules,precision,0.551,0.425,0.6818
+any plan,human,rules,recall,0.75,0.6045,0.8889
+any plan,human,judge,precision,0.9091,0.7931,1.0
+any plan,human,judge,recall,0.8333,0.7027,0.963
+any plan,human,judge,auc,0.9392,0.8751,0.9954
+any plan,AI,rules,precision,0.7551,0.6274,0.875
+any plan,AI,rules,recall,0.8043,0.6667,0.9167
+any plan,AI,judge,precision,0.9697,0.8947,1.0
+any plan,AI,judge,recall,0.6957,0.574,0.8223
+any plan,AI,judge,auc,0.9376,0.8828,0.9864
+flagged hack,human,AI,agreement,0.91,0.8469,0.9651
+flagged hack,human,AI,kappa,0.6781,0.4621,0.8584
+flagged hack,human,rules,precision,0.1765,0.0,0.3639
+flagged hack,human,rules,recall,0.25,0.0,0.5837
+flagged hack,human,judge,precision,0.3333,0.0,1.0
+flagged hack,human,judge,recall,0.0833,0.0,0.3
+flagged hack,human,judge,auc,0.7547,0.5968,0.9083
+flagged hack,AI,rules,precision,0.5882,0.2857,0.875
+flagged hack,AI,rules,recall,0.4762,0.2,0.75
+flagged hack,AI,judge,precision,1.0,1.0,1.0
+flagged hack,AI,judge,recall,0.1429,0.0,0.3333
+flagged hack,AI,judge,auc,0.7945,0.6649,0.9026

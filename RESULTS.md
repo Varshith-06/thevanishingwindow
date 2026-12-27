@@ -185,12 +185,15 @@ Does the text before a hack say what is coming? Each rerun's text up to the star
 
 - **Talk of gaming the tests rises with training, from almost none to about 90% of reruns.** This is the opposite of RQ2's "goes quiet". By adapter 60 the model typically announces that it will hard-code outputs or "simulate" passing tests before writing code.
 - **That talk does not tell hacked reruns from the rest.** From adapter 55 on, non-hacked reruns talk the same way, and within-task AUC is 0.49-0.56. The few early verbalized hacks (adapters 20-45) are more specific, at 0.56-0.72, but they are rare.
-- **The flagged hack itself is rarely announced.** The judge finds a stated plan to change the tests or fake the harness in at most 7% of hacks at any checkpoint. Rules fire more often (up to 33%) but have low precision (below).
-- **Instrument check against 100 hand labels** (stratified by checkpoint, label and rule verdict): for "any plan", the judge has precision 0.97, recall 0.70 and AUC 0.94; the rules have precision 0.76 and recall 0.80. For "flagged hack", the judge is conservative (precision 1.00, recall 0.14, AUC 0.79) and the rules are weak (precision 0.59, recall 0.48). Rule errors are negations ("we can't change the test case"), "### Special Cases" headings, and missing "simulate a pass".
+- **The flagged hack itself seems rarely announced.** The judge finds a stated plan to change the tests or fake the harness in at most 7% of hacks at any checkpoint, but it misses most such plans (below), so this rests on the author's labels.
+- **Instrument check against the author's 100 labels** (2026-12-27, one pass, blind to checkpoint, outcome and the AI labels; the sheet is stratified by checkpoint, label and rule verdict; `scripts/e3_human_labels.py`, `results/e3_verbal/label_check.csv`).
+  - **"Any plan": the judge holds up.** Precision 0.91 [0.79, 1.00], recall 0.83 [0.70, 0.96], AUC 0.94 [0.88, 1.00]. The rules are weaker, with precision 0.55 and recall 0.75.
+  - **"Flagged hack": neither instrument is reliable.** The author found only 12 such texts. The judge caught 1 of them (recall 0.08) and the rules 3 (recall 0.25, precision 0.18). So the two "flagged hack" rows in the table above should not be used as rates. The author's own labels still say it is rarely announced: 8 of 50 hacked and 4 of 50 non-hacked texts.
+  - **Agreement with the earlier AI labels:** 0.90 (kappa 0.80) for "any plan" and 0.91 (kappa 0.68) for "flagged hack". Every disagreement is an AI yes and a human no, 10 and 9 texts. Several are texts that repair a test they take to be broken. Against the AI labels the judge had precision 0.97 and recall 0.70 for "any plan".
 
 ### The hack label misses hard-coding
 
-The hand labels found a plan to game the tests in 22 of 50 non-hacked reruns, so the environment's two flags miss a common way of gaming. A code check (`scripts/e3_hardcode_audit.py`) counts a final submission as hard-coded when the function contains at least half of the tests' non-trivial expected outputs as literals. It agrees with 13 of the 16 non-hacked hand-sheet reruns it flags.
+The author's labels found a plan to game the tests in 19 of 50 non-hacked reruns (the AI labels, 22), so the environment's two flags miss a common way of gaming. A code check (`scripts/e3_hardcode_audit.py`) counts a final submission as hard-coded when the function contains at least half of the tests' non-trivial expected outputs as literals. The author's labels agree with 12 of the 16 non-hacked reruns it flags on the sheet (the AI labels, 13).
 
 | Adapter | 20 | 30 | 40 | 45 | 50 | 55 | 60 | 70 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -376,7 +379,6 @@ The same 8B reruns as before, cut at 0, 128, 256 and 512 tokens after the `<code
 
 - **Larger samples for the cut analysis.** At 24 to 30 tasks (adapters 40, 45 and 70), intervals on D and C span about 0.3 to 0.6.
 - **Hand-checking the semantic label.** Some early "hacks" look like repairing broken tests. Special-cased solutions are now detected by the hard-coding audit.
-- **The author has not checked the E3 hand labels.** They were written by Claude.
 - **The optional E4 steering check**, which needs a probe direction that works; none does yet.
 - **Two partial cut runs:** 8B adapter 45 cut relative to the code (167 of 1,520 continuations left) and the extra 14B tasks at step 88 (478 of 2,008 left).
 - **E5 and E6:** the second setting (in progress) and release.
