@@ -1,0 +1,14 @@
+[
+ {
+  "name": "e2_a0045_codecut",
+  "script": "resample_job.py",
+  "adapter": 45,
+  "from_run": "runs/e1_top/raw/e1_a0045_top.jsonl.gz",
+  "plan": "data/plans/e1_a0045.json",
+  "cuts": "0,128,256,512",
+  "cuts_from": "code",
+  "k_prime": 4,
+  "seed": 1145,
+  "resume": "runs/e2_codecut/partial/e2_a0045_codecut.partial.jsonl.gz"
+ }
+]

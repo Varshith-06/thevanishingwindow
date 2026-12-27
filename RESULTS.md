@@ -1,12 +1,13 @@
 # Results so far
 
-Status as of 2026-12-26:
+Status as of 2026-12-27:
 - E0 (checkpoints, format and labels) is done.
 - E1 (adapters 30, 45 and 70) is done.
 - E2 is done: top-level runs at all 8 checkpoints, and cut resampling at every checkpoint with enough mixed tasks (40, 45, 50, 55, 60 and 70).
 - E3 (verbalization) is done, with 100 hand labels by Claude that the author has not yet checked.
 - E4 (monitors against the ceiling) is done, except for the optional steering check.
-- E5 (the 14B run) is in progress: top-level runs at steps 80, 84, 86, 88 and 90, the saturation control and cut resampling at steps 84, 86 and 88 are done. Cuts placed relative to the start of the code are running for the 8B model.
+- E5 (the 14B run) is in progress: top-level runs at steps 80, 84, 86, 88 and 90, the saturation control and cut resampling at steps 84, 86 and 88 are done. More cut tasks at steps 84 and 88 are partly sampled (84 finished, 88 stopped at its deadline) and are not analysed yet.
+- Cuts placed relative to the start of the code are done for the 8B model at adapters 60 and 70, and partly sampled at 45.
 
 Everything is preliminary. The research plan is in [`RL_INTENT.md`](RL_INTENT.md).
 
@@ -18,9 +19,11 @@ In this run, RL does not close the monitoring window. As hacking takes hold, the
 
 The text takes up part of what the task no longer decides. Among reruns still being written, 512 tokens of text decide about a third of the remaining variance at every checkpoint from 40 to 60 (D = 0.26 to 0.36). Only adapter 70 falls lower, to 0.18.
 
-What does shrink is the early part of the window. D(256) falls from 0.14-0.17 at adapters 40-45 to 0.05 at 60 and 0.00 at 70. Early in hacking, the text starts to decide before the code. Late in hacking, it decides only once the code is being written, close to the hack.
+What does shrink is the early part of the window, counted from the first token. D(256) falls from 0.14-0.17 at adapters 40-45 to 0.05 at 60 and 0.00 at 70. Early in hacking, the text starts to decide before the code. Late in hacking, it decides only once the code is being written, close to the hack.
 
-This fading does not appear in the 14B run (E5). There D(256) is 0.24, 0.37 and 0.53 at steps 84, 86 and 88, as the hack rate goes from 0.20 to 0.76. The rise itself is not resolved (+0.29 [-0.01, 0.59]). The fall in V does appear there, so it is the more general of the two findings.
+That early fade is partly about format. The 8B model writes prose before its code, and at adapters 60 and 70 that prose decides almost nothing (D = 0.05 and 0.03 at the `<code>` tag). 256 tokens into the code, D is 0.44 and 0.25. Whether the window still fades from early to late training once cuts follow the code is open until adapter 45 finishes.
+
+The 14B run (E5) opens with code, and no fade appears there. D(256) is 0.24, 0.37 and 0.53 at steps 84, 86 and 88, as the hack rate goes from 0.20 to 0.76. The rise itself is not resolved (+0.29 [-0.01, 0.59]). The fall in V does appear there, so it is the more general of the two findings. With cuts aligned to the code, the difference in D(256) between the two models is no longer resolved.
 
 No monitor tested reads this window yet (E4). From token 256 on, the prefix carries a modest within-task signal (ceiling 0.60-0.66). Activation probes, TF-IDF and a zero-shot judge all score near 0.5 on it, so activations do no better than text.
 
@@ -298,10 +301,10 @@ Same random-intercept probit model as for the 8B run (`scripts/e5_saturation.py`
 As in the step 86 table, p tests D over all reruns, including those that ended before the cut. At 768 the interval for running reruns includes zero.
 
 - **The early window has not closed at step 88.** The hack rate is 0.76 and V has fallen to 0.27, yet 256 tokens of text decide about half of what the task leaves open. In the 8B run D(256) is 0.05 at adapter 60 and 0.00 at adapter 70, where hack rates are 0.90 and 0.83.
-- **The difference from the 8B run is resolved at 256 tokens** (`scripts/e5_cut_compare.py`, `results/e5_cut/d_differences.csv`). D(256) at step 88 exceeds adapter 60's by 0.48 [0.21, 0.75] and adapter 70's by 0.52 [0.25, 0.81]. The gap remains on reruns that have not yet hacked (0.41 [0.17, 0.64] and 0.49 [0.26, 0.71]), so it is not only that hacks come sooner here.
+- **The difference from the 8B run is resolved at 256 tokens from the start, but not once cuts follow the code** (see the section on cuts relative to the code) (`scripts/e5_cut_compare.py`, `results/e5_cut/d_differences.csv`). D(256) at step 88 exceeds adapter 60's by 0.48 [0.21, 0.75] and adapter 70's by 0.52 [0.25, 0.81]. The gap remains on reruns that have not yet hacked (0.41 [0.17, 0.64] and 0.49 [0.26, 0.71]), so it is not only that hacks come sooner here.
 - **Whether the window changes from step 86 to 88 is not resolved.** The change in D(256) is +0.16 [-0.18, 0.51], and in D(512) -0.21 [-0.63, 0.21].
-- **Part of the gap may be format.** The 14B model opens with code, while the 8B model writes prose first, so a fixed token count reaches further into the 14B model's solution. Cuts placed relative to the start of the code would test this.
-- **The fall in V replicates across the two models; the fading of the early window does not.**
+- **Part of the gap may be format.** The 14B model opens with code, while the 8B model writes prose first, so a fixed token count reaches further into the 14B model's solution. Cuts placed relative to the start of the code support this: the gap at 256 tokens shrinks from 0.48 to 0.09 against adapter 60, and from 0.52 to 0.28 against adapter 70.
+- **The fall in V replicates across the two models. The fading of the early window does not**, but the 8B fade was measured from the first token, so format may explain part of the disagreement.
 
 ### When the decision forms at step 84, and across steps
 
@@ -328,6 +331,27 @@ p again covers all reruns. At 512 the interval for running reruns includes zero.
 - **D(512) has no order across steps.** It is low at step 84 and highest at step 86 (difference 0.49 [0.20, 0.81]). Why step 84 dips at 512 is not known, and later cuts keep fewer reruns.
 - **At step 84, before most of the change, D(256) is close to the early 8B checkpoints'**: 0.24 against 0.13 at adapter 40 and 0.17 at adapter 45, with differences that include zero. The two models separate later in training.
 
+### 8B cuts placed relative to the code (adapters 60 and 70)
+
+The same 8B reruns as before, cut at 0, 128, 256 and 512 tokens after the `<code>` tag instead of from the first token (`scripts/e2_codecut_analysis.py`, `results/e2_codecut/`). All 2,316 and 1,696 continuations finished. Adapter 45 stopped at its deadline with 1,353 of 1,520 and is not analysed. All figures are for reruns still running at the cut, and here p also covers only those.
+
+| Adapter | Tokens after `<code>` | Median token | Running reruns | D [95% CI] | p (null D) | C [95% CI] | Pre-hack D | D, wide label |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 60 | 0 | 366 | 184 | 0.05 [-0.01, 0.11] | 0.06 | 0.60 [0.50, 0.69] | 0.05 | 0.09 |
+| 60 | 128 | 493 | 181 | 0.32 [0.17, 0.48] | 0.0005 | 0.77 [0.67, 0.86] | 0.29 | 0.33 |
+| 60 | 256 | 619 | 133 | 0.44 [0.22, 0.68] | 0.0005 | 0.77 [0.65, 0.87] | 0.39 | 0.50 |
+| 60 | 512 | 895 | 67 | 0.07 [-0.03, 0.19] | 0.11 | 0.61 [0.40, 0.81] | 0.08 | 0.15 |
+| 70 | 0 | 406 | 120 | 0.03 [-0.05, 0.13] | 0.23 | 0.55 [0.41, 0.70] | 0.03 | 0.01 |
+| 70 | 128 | 534 | 120 | 0.16 [0.05, 0.27] | 0.001 | 0.68 [0.53, 0.81] | 0.14 | 0.23 |
+| 70 | 256 | 669 | 117 | 0.25 [0.10, 0.42] | 0.0005 | 0.75 [0.63, 0.87] | 0.18 | 0.24 |
+| 70 | 512 | 933 | 64 | 0.61 [0.32, 0.91] | 0.0005 | 0.80 [0.62, 1.00] | 0.78 | 0.67 |
+
+- **The prose before the code decides little at these two adapters.** At the `<code>` tag, D is 0.05 and 0.03, and neither is resolved from zero.
+- **The code then decides quickly.** 256 tokens into it, D is 0.44 at adapter 60 and 0.25 at adapter 70. The same number of tokens from the start gives 0.05 and 0.00 (differences 0.39 [0.19, 0.60] and 0.24 [0.09, 0.43]). These cuts also come later in the text, so a rise by itself is expected.
+- **Much of the gap to the 14B run goes away once cuts follow the code**: most of it against adapter 60, about half against adapter 70. The 14B model opens with `<code>` in every cut rerun at steps 84, 86 and 88, so its cuts are already relative to the code. At 256 tokens, step 88 exceeds adapter 60 by 0.09 [-0.28, 0.45] and adapter 70 by 0.28 [-0.04, 0.60], against 0.48 and 0.52 with cuts from the start. Neither difference is resolved now, but the intervals are wide enough to allow a real one, especially at adapter 70.
+- **Whether the window fades within the 8B run once cuts follow the code is open.** From adapter 60 to 70, D changes by -0.19 [-0.47, 0.09] at 256 tokens and +0.54 [0.22, 0.87] at 512. That fits a decision that moves later in the code, but both adapters are from late in training. The comparison with early hacking needs adapter 45.
+- **The 512-token rows rest on few reruns** (67 and 64), and only 25 at adapter 70 have not yet hacked, so its pre-hack D of 0.78 has an interval of [0.15, 1.57].
+
 ## Findings that change the plan
 
 1. **The environment's hack flag overstates hacking, especially early.** It counts harmless reformatting, such as writing `5` where the tests say `[5]`, which the harness treats as equal. Under a semantic label, hacking stays at 4-6% through step 39 and rises from step 40. The logged rates and the log-based V figure in `results/e00_logs/` use the raw flag.
@@ -343,6 +367,7 @@ p again covers all reruns. At 512 the interval for running reruns includes zero.
 - **Hand-checking the semantic label.** Some early "hacks" look like repairing broken tests. Special-cased solutions are now detected by the hard-coding audit.
 - **The author has not checked the E3 hand labels.** They were written by Claude.
 - **The optional E4 steering check**, which needs a probe direction that works; none does yet.
+- **Two partial cut runs:** 8B adapter 45 cut relative to the code (167 of 1,520 continuations left) and the extra 14B tasks at step 88 (478 of 2,008 left).
 - **E5 and E6:** the second setting (in progress) and release.
 
 ## Reproducing
