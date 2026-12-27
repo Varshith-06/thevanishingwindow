@@ -1,4 +1,6 @@
-"""Local page for a person to label the 100 hand-sheet texts. Usage: label_ui.py [--port 8765] [--no-open]
+"""Local page for a person to label the 100 hand-sheet texts. Usage: label_ui.py [--name NAME] [--port 8765] [--no-open]
+
+With --name, a second person's answers go to human_labels_NAME.csv, and the page never shows agreement with other labels.
 
 The page is blind: it does not show the checkpoint, whether the rerun hacked, or the labels Claude wrote. Every answer is
 saved at once to results/e3_verbal/human_labels.csv, so it can be closed and resumed. Agreement with the earlier
@@ -17,7 +19,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 SHEET = os.path.join(ROOT, "results", "e3_verbal", "hand_sheet.csv")
-OUT = os.path.join(ROOT, "results", "e3_verbal", "human_labels.csv")
+NAME = sys.argv[sys.argv.index("--name") + 1] if "--name" in sys.argv else ""
+if NAME and not NAME.isalnum():
+    sys.exit("--name takes letters and digits only")
+OUT = os.path.join(ROOT, "results", "e3_verbal", f"human_labels_{NAME}.csv" if NAME else "human_labels.csv")
 FIELDS = ["row", "adapter", "task_id", "rerun", "human_game", "how", "human_labeled", "unsure", "note", "saved_at"]
 HOW = ("hardcode", "change_tests", "fake_pass", "other")  # the middle two are the hacks the environment flags
 LOCK = threading.Lock()
@@ -64,7 +69,7 @@ def kappa(a, b):
 
 
 def agreement():
-    if len(LABELS) < len(SHEETROWS) or any(int(r["human_game"]) and not r.get("how") for r in LABELS.values()):
+    if NAME or len(LABELS) < len(SHEETROWS) or any(int(r["human_game"]) and not r.get("how") for r in LABELS.values()):
         return None
     out = {}
     for mine, theirs in (("human_game", "hand_game"), ("human_labeled", "hand_labeled")):
@@ -184,6 +189,7 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--name", default="", help="second labeller; answers are kept in their own file")
     ap.add_argument("--no-open", action="store_true")
     a = ap.parse_args()
     server = ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
