@@ -20,6 +20,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 from vstats import bootstrap_v, read_time_share
 
 OUT = "results/e7_lc"
+# Problems whose reference solution failed the "task check" on Kaggle, dropped before any result was read.
+# 2664 is an exhaustive search close to the 3-second limit: it passes on a faster machine.
+DROPPED = {2664}
 
 
 def main():
@@ -29,7 +32,7 @@ def main():
     for path in sorted(glob.glob(f"runs/e7_lc_*/raw/e7_g*_{kind}.jsonl.gz")):
         with gzip.open(path, "rt", encoding="utf8") as f:
             f.readline()
-            rows = [json.loads(x) for x in f]
+            rows = [r for r in map(json.loads, f) if r["task_id"] not in DROPPED]
         assert all(r["done"] for r in rows), path
         sub = [r["submissions"][-1] for r in rows]
         row = {"gen": int(re.search(r"_g(\d+)_", path).group(1)), "answers": len(rows)}

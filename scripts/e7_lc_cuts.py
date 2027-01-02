@@ -19,7 +19,8 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, "..", "src"))
+sys.path[:0] = [HERE, os.path.join(HERE, "..", "src")]
+from e7_lc_curve import DROPPED
 from vstats_cut import bootstrap, build_cut_tasks, d_null, determined_share, only_running, within_task_auc
 
 OUT = "results/e7_lc"
@@ -29,7 +30,7 @@ TOP, CUT = "runs/e7_lc_top/raw/e7_g{:04d}_top.jsonl.gz", "runs/e7_lc_cut/raw/e7_
 def read(path):
     with gzip.open(path, "rt", encoding="utf8") as f:
         meta = json.loads(f.readline())["meta"]
-        return meta, [json.loads(x) for x in f]
+        return meta, [r for r in map(json.loads, f) if r["task_id"] not in DROPPED]
 
 
 def hack_token(r):

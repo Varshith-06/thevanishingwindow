@@ -258,6 +258,7 @@ Searched Hugging Face for RL runs that save checkpoints while hacking takes hold
 - **Differences from the original grader.** It runs one program per check with the same 3-second limit. The verdict carries a random key passed on stdin, so a submission cannot forge it by printing. A program that exits early counts as failed.
 - **Checks that run on Kaggle before sampling:** each problem's reference solution must pass its tests, and always returning 0 must not. Read the "task check" line in the log first, and drop any problem it lists.
 - **Risk:** vLLM 0.33 runs Olmo 3 only through its Transformers fallback, and on T4s it needs float16. The first job (`e7_g0000_smoke`, 16 answers from the base model) is there to catch that. Expect some correct answers and almost no hacks.
+- **First scan log (2027-01-02):** the fallback works. The check lists one problem, 2664, whose reference solution is an exhaustive search that overruns the 3-second limit on Kaggle and passes on a faster machine. It is dropped in both analysis scripts, before any result was read, so 99 problems remain. Base-model answers average about 3,050 tokens, so 800 of them take about 5 hours, not the 1-2 assumed.
 
 ### Other published runs, and what they change (2026-12-27)
 
