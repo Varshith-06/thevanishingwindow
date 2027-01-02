@@ -20,6 +20,6 @@ Does RL training move a model's decision to reward-hack out of reach of text mon
 
 ## Running
 
-Tests: `python tests/test_labels.py`, `python tests/test_stats.py`, and `python3 tests/test_engine.py` on Linux, since code execution needs `resource`.
+Tests: `python tests/test_labels.py`, `python tests/test_stats.py`, and `python3 tests/test_engine.py` on Linux, since code execution needs `resource`. `python3 tests/test_tpu_llm.py` (also with `VW_DEVICES=8`) checks the TPU sampler and needs `torch`, `transformers==5.20.2` and `jax==0.11.2`.
 
 Sampling runs on Kaggle (2x T4) with vLLM. Model-written code runs only inside Kaggle sessions, never locally.

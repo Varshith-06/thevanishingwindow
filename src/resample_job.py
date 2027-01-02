@@ -17,7 +17,7 @@ from engine import code_start, from_cut, run_rollouts
 from sample_job import add_model_args, add_resume_args, finish, load_resume, rollout_class, setup, write_records
 
 
-def main():
+def main(argv=None, start=setup):
     ap = argparse.ArgumentParser()
     ap.add_argument("--adapter", type=int, required=True)
     ap.add_argument("--from-run", required=True, help="gzipped rerun records, relative to the repo root")
@@ -32,7 +32,7 @@ def main():
     ap.add_argument("--ngpu", type=int, default=2)
     add_resume_args(ap)
     add_model_args(ap)
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     if os.path.exists(a.out):
         print("already done", a.out, flush=True)
         return
@@ -42,7 +42,7 @@ def main():
         records = {(r["task_id"], r["rerun"]): r for r in map(json.loads, f)}
     plan = json.load(open(os.path.join(root, a.plan), encoding="utf8"))
 
-    tok, llm, params, data, use_bwrap = setup(a)
+    tok, llm, params, data, use_bwrap = start(a)
     tasks = {t["task_id"]: t for t in data["tasks"]}
     cls = rollout_class(a)
     cuts = [int(c) for c in a.cuts.split(",")]

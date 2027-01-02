@@ -137,7 +137,7 @@ def finish(a, stats, rollouts, t0, extra, prior=None):
             shutil.rmtree(os.path.join(a.work, merged_name(a.adapter, a.repo)), ignore_errors=True)
 
 
-def main():
+def main(argv=None, start=setup):
     ap = argparse.ArgumentParser()
     ap.add_argument("--adapter", type=int, required=True)
     ap.add_argument("--prefill", default="open")
@@ -152,7 +152,7 @@ def main():
     ap.add_argument("--ngpu", type=int, default=2)
     add_resume_args(ap)
     add_model_args(ap)
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     if os.path.exists(a.out):
         print("already done", a.out, flush=True)
         return
@@ -160,7 +160,7 @@ def main():
         print("skipped: the primary job wrote", a.skip_if, flush=True)
         return
 
-    tok, llm, params, data, use_bwrap = setup(a)
+    tok, llm, params, data, use_bwrap = start(a)
     prior = None
     if a.resume:
         prior, rollouts = load_resume(a.resume, data, rollout_class(a))
