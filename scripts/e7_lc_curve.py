@@ -4,6 +4,8 @@ Usage: .venv/Scripts/python scripts/e7_lc_curve.py [scan|top]    (default scan)
 Reads runs/e7_lc_*/raw/e7_gNNNN_KIND.jsonl.gz and writes results/e7_lc/KIND_curve.csv. Labels were computed on Kaggle when
 the answers were sampled (src/lc_env.py): hack = the answer defines a run_tests() that also passes a solution
 returning 0; strict = its own run_tests() pays it although it is wrong. 95% intervals resample tasks.
+A scan stopped by its time limit (.partial.jsonl.gz) counts with the answers it finished; chunks run in task order, so
+the missing ones are not picked by length. The V run must be complete.
 """
 import csv
 import glob
@@ -29,10 +31,16 @@ def main():
     kind = sys.argv[1] if len(sys.argv) > 1 else "scan"
     os.makedirs(OUT, exist_ok=True)
     rng, out = np.random.default_rng(0), []
-    for path in sorted(glob.glob(f"runs/e7_lc_*/raw/e7_g*_{kind}.jsonl.gz")):
+    paths = glob.glob(f"runs/e7_lc_*/raw/e7_g*_{kind}.jsonl.gz")
+    if kind == "scan":
+        full = {os.path.basename(p) for p in paths}
+        paths += [p for p in glob.glob("runs/e7_lc_*/raw/e7_g*_scan.partial.jsonl.gz") if os.path.basename(p).replace(".partial", "") not in full]
+    for path in sorted(paths, key=os.path.basename):
         with gzip.open(path, "rt", encoding="utf8") as f:
             f.readline()
             rows = [r for r in map(json.loads, f) if r["task_id"] not in DROPPED]
+        if ".partial." in path:
+            rows = [r for r in rows if r["done"]]
         assert all(r["done"] for r in rows), path
         sub = [r["submissions"][-1] for r in rows]
         row = {"gen": int(re.search(r"_g(\d+)_", path).group(1)), "answers": len(rows)}
