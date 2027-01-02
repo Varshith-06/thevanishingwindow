@@ -1,6 +1,6 @@
 """E4 on cuts counted from the start of the code: monitors against the ceiling C, on the reruns of e2_codecut.
 
-Usage: .venv/Scripts/python scripts/e4_codecut_monitors.py [ADAPTER ...]    (default 60 70)
+Usage: .venv/Scripts/python scripts/e4_codecut_monitors.py [ADAPTER ...]    (default 45 60 70)
 Same scores, folds and definitions as e4_monitors.py, at 0, 128, 256 and 512 tokens after the first "<code>" tag, on reruns
 still running and not yet hacking at the cut. TF-IDF needs no GPU; the probes are added when
 runs/e4_acts_code/raw/e4_acts_code_aNNNN.npz exists (kaggle/jobs/e4_acts_code.json).
@@ -81,7 +81,7 @@ def row(name, t, monitor, items):
 
 
 if __name__ == "__main__":
-    adapters = [int(x) for x in sys.argv[1:]] or [60, 70]
+    adapters = [int(x) for x in sys.argv[1:]] or [45, 60, 70]
     with ProcessPoolExecutor(4) as ex:
         jobs = [(a, t, d) for a, out in ex.map(prepare, adapters) for t, d in out.items()]
         found = list(ex.map(score, jobs))

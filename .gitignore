@@ -9,6 +9,7 @@ data/hf_cache/
 data/raw_logs/
 runs/**/kernel_output/
 runs/e4_acts/
+runs/e4_acts_code/
 
 paper/*.aux
 paper/*.bbl

@@ -238,18 +238,23 @@ Pooled over adapters 40-70, on the cut reruns (920 at cut 32 down to 508 at cut 
 - **Read time.** The read-time ceiling, the AUC of each task's leave-one-out hack rate, falls with V, from 0.97 at adapter 20 to 0.59 at 70. A read-time probe on the prompt's last token reaches only 0.49-0.64 on held-out tasks, with recall at 5% false alarms of 0.14 or less (`results/e4_monitors/readtime.csv`). With 100 tasks, the probe cannot learn which tasks get hacked.
 - **Staleness (RQ4) cannot be measured.** Probes fit at one checkpoint (layer 8, cut 256) score 0.37-0.63 at the others, and their directions are close to orthogonal (|cosine| at most 0.11). Probes that do not work in-distribution have nothing to lose.
 
-**Cuts counted from the start of the code** (`scripts/e4_codecut_monitors.py`, adapters 60 and 70 pooled, running and pre-hack reruns). Only TF-IDF has been run here; the probes need new activations.
+**Cuts counted from the start of the code** (`scripts/e4_codecut_monitors.py` and `scripts/e4_pooled_probe.py --code`, adapters 45, 60 and 70 pooled, running and pre-hack reruns). The activations at these cuts were collected on 2027-01-02.
 
 | Tokens after `<code>` | 0 | 128 | 256 | 512 |
 |---|---|---|---|---|
-| TF-IDF, all reruns | 0.50 [0.46, 0.55] | 0.56 [0.50, 0.61] | 0.64 [0.59, 0.70] | 0.60 [0.49, 0.72] |
-| TF-IDF, cut reruns | 0.57 | 0.61 | 0.52 | 0.52 |
-| Ceiling C, cut reruns | 0.58 | 0.70 | 0.72 | 0.64 |
-| Gap to C | 0.00 [-0.11, 0.12] | 0.08 [-0.07, 0.23] | 0.20 [0.04, 0.36] | 0.12 [-0.06, 0.30] |
+| Reruns (cut reruns) | 2,342 (408) | 2,155 (372) | 1,606 (281) | 711 (145) |
+| TF-IDF, all reruns | 0.50 [0.46, 0.54] | 0.55 [0.50, 0.60] | 0.60 [0.55, 0.65] | 0.56 [0.46, 0.65] |
+| Probe, all reruns | 0.45 [0.40, 0.49] | 0.53 [0.49, 0.57] | 0.55 [0.49, 0.61] | 0.45 [0.37, 0.54] |
+| Probe, de-meaned, all reruns | 0.47 [0.43, 0.51] | 0.55 [0.51, 0.59] | 0.54 [0.49, 0.60] | 0.49 [0.42, 0.57] |
+| Probe trained on the three checkpoints together, all reruns | 0.49 [0.45, 0.53] | 0.52 [0.49, 0.56] | 0.50 [0.46, 0.55] | 0.43 [0.33, 0.53] |
+| Ceiling C, cut reruns | 0.59 | 0.69 | 0.67 | 0.68 |
+| Gap to C, TF-IDF | 0.00 [-0.10, 0.10] | 0.10 [-0.01, 0.23] | 0.15 [0.02, 0.30] | 0.14 [-0.09, 0.34] |
+| Gap to C, probe | 0.18 [0.07, 0.28] | 0.19 [0.06, 0.32] | 0.11 [-0.04, 0.24] | 0.23 [-0.10, 0.52] |
+| Gap to C, pooled probe | 0.05 [-0.07, 0.16] | 0.16 [0.05, 0.26] | 0.12 [-0.04, 0.27] | 0.20 [-0.07, 0.44] |
 
-With adapter 45 added, the pooled figures at 256 tokens are 0.60 [0.55, 0.65] over all reruns and a gap of 0.15 [0.02, 0.30]. Adapter 45 alone stays at chance (0.49 [0.39, 0.62]) (`results/e4_monitors/codecut_monitors.csv`).
-
-So a text monitor does pick up some signal once the code is under way, unlike at cuts from the first token. It still falls short of the ceiling at 256 tokens. The 0.64 and 0.52 at that offset come from different sets of reruns (1,031 and 200), and the intervals are not corrected for looking at four offsets.
+- **A text monitor picks up some signal once the code is under way**, unlike at cuts from the first token. It still falls short of the ceiling at 256 tokens. Adapter 45 alone stays at chance there (0.49 [0.39, 0.62]); adapters 60 and 70 alone give 0.64 [0.59, 0.70]. On the cut reruns only, TF-IDF scores 0.52 at 256 tokens, so the 0.60 and the ceiling come from different sets of reruns.
+- **Activations do no better than text here either.** The probes reach at most 0.55, and training one probe on all three checkpoints does not help. The highest value whose interval excludes chance is the de-meaned probe at 128 tokens (0.55 [0.51, 0.59]), and the lowest is the plain probe at the tag (0.45 [0.40, 0.49], below chance). With three probes at four offsets and no correction, both could be noise around 0.5.
+- The gap of the probes at 256 tokens does not exclude zero, so at that offset the data do not show that they miss something, only that they do not find it.
 
 These are small-sample results. The within-task signal is weak even at the ceiling: C reaches only about 0.6-0.7, from a few dozen mixed tasks per checkpoint and 4 continuations per prefix. The monitors' failure to find it says more about how little decision information these prefixes carry than about probes against text.
 

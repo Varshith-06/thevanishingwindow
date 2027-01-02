@@ -285,6 +285,7 @@ Fixed before any Olmo answer was sampled:
    - Prediction from the first two runs: V falls as the hack rate rises, including against the saturation control.
 3. **Cuts** at two or three of them, at 0, 128, 256 and 512 tokens after the code starts, 4 continuations each. Answers get much shorter during this run, so cuts from the first token would not be comparable.
 4. **Monitors** at code-relative cuts: activations for adapters 45, 60 and 70 (`kaggle/jobs/e4_acts_code.json`, about 1.2 h), then the same on the Olmo cuts.
+   - **8B part done (2027-01-02, kernel `vw-e4-acts-code`, 1.3 h):** all 800 reruns per adapter, none stopped early. The probes score 0.45-0.55 within task at the four cuts, no better than TF-IDF (0.50-0.60), and one probe trained on the three adapters together gives 0.43-0.52. The Olmo part waits for its cuts.
 5. **A test of the cause**, not affordable on Kaggle: a small RL run of our own with and without the KL penalty (the AISI 32B pair turned out not to be usable, see above). Needs the user's decision on paid GPUs.
 
 One week's Kaggle quota is about 30 h, so steps 1, 2 and 4 fit in the week of 2 January if both queued jobs finish before the reset.

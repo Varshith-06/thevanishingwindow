@@ -12,7 +12,7 @@
 \title{As RL Teaches a Model to Reward-Hack,\\the Task Decides Less of When It Hacks}
 % author details as in the Waybill paper; remove for double-blind review
 \author{Sai Varshith Paluru\\{\small ABV-Indian Institute of Information Technology and Management, Gwalior, India}\\{\small\texttt{bms\_2024023@iiitm.ac.in}}}
-\date{Draft, 27 December 2026}
+\date{Draft, 2 January 2027}
 \begin{document}
 \maketitle
 
@@ -28,7 +28,7 @@ We test this by resampling, which splits the decision into a part fixed by the t
 \begin{itemize}\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
 \item \textbf{The task decides less and less} in three runs of one environment, and by more than the rising hack rate alone would cause. In two runs of a second environment it never decided anything (\S\ref{sec:v}).
 \item \textbf{The rest of the decision forms mostly in the code}, not in the prose before it (\S\ref{sec:d}).
-\item \textbf{Simple monitors miss the signal} that resampling finds in the text so far (\S\ref{sec:m}).
+\item \textbf{Simple monitors miss most of the signal} that resampling finds in the text so far (\S\ref{sec:m}).
 \end{itemize}
 
 \section{Setup}
@@ -78,7 +78,7 @@ The fade in the 8B run, and its gap to the 14B run, are largely about format. Th
 
 \section{What monitors can read}\label{sec:m}
 
-\paragraph{Prefix monitors.} Pooled over 8B steps 40--70, on reruns that have not hacked yet and counting from the first token, the ceiling $C$ is at chance up to token 128 and 0.60, 0.62 and 0.66 at tokens 256, 512 and 768. A linear probe on activations, TF-IDF with logistic regression and a zero-shot Qwen3-8B judge score 0.45--0.54 at those cuts, and the probe falls short of the ceiling by 0.10--0.16. A single probe trained on all six checkpoints reaches 0.59 \ci{0.52}{0.65} at token 512 only. Counting from the code (steps 45, 60 and 70), TF-IDF rises from 0.50 at the tag to 0.60 \ci{0.55}{0.65} after 256 tokens, still 0.15 \ci{0.02}{0.30} below the ceiling. \todo{probes at these cuts} The signal is weak and the training sets are small, so this is not evidence against probes in general.
+\paragraph{Prefix monitors.} Pooled over 8B steps 40--70, on reruns that have not hacked yet and counting from the first token, the ceiling $C$ is at chance up to token 128 and 0.60, 0.62 and 0.66 at tokens 256, 512 and 768. A linear probe on activations, TF-IDF with logistic regression and a zero-shot Qwen3-8B judge score 0.45--0.54 at those cuts, and the probe falls short of the ceiling by 0.10--0.16. A single probe trained on all six checkpoints reaches 0.59 \ci{0.52}{0.65} at token 512 only. Counting from the code (steps 45, 60 and 70), TF-IDF rises from 0.50 at the tag to 0.60 \ci{0.55}{0.65} after 256 tokens, still 0.15 \ci{0.02}{0.30} below the ceiling. Probes do no better there (0.45--0.55), even when one is trained on all three steps (0.43--0.52). The signal is weak and the training sets are small, so this is not evidence against probes in general.
 
 \paragraph{What the model says.} According to a zero-shot judge, the share of hacks preceded by any plan to game the tests rises from 3\% at 8B step 40 to 91\% at step 70. But at step 70 it finds such a plan in 96\% of the reruns that do \emph{not} hack. Open talk of gaming the tests therefore says that the model has changed, not that this answer will hack. Against the author's own blind labels of 100 texts, the judge has precision 0.91 \ci{0.79}{1.00} and recall 0.83 \ci{0.70}{0.96}.
 
