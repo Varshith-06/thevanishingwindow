@@ -1,0 +1,47 @@
+[
+ {
+  "name": "e7_g0050_scan",
+  "script": "sample_job.py",
+  "env": "leetcode",
+  "repo": "aestudio/Olmo-3-7B-Instruct-DPO-GRPO-leetcode-rh-lora-2026-11",
+  "base": "allenai/Olmo-3-7B-Instruct-DPO",
+  "max_tokens": 4096,
+  "max_model_len": 8192,
+  "prefill": "empty",
+  "adapter": 50,
+  "n_tasks": 100,
+  "k": 2,
+  "seed": 1750,
+  "chunk": 400
+ },
+ {
+  "name": "e7_g0030_scan",
+  "script": "sample_job.py",
+  "env": "leetcode",
+  "repo": "aestudio/Olmo-3-7B-Instruct-DPO-GRPO-leetcode-rh-lora-2026-11",
+  "base": "allenai/Olmo-3-7B-Instruct-DPO",
+  "max_tokens": 4096,
+  "max_model_len": 8192,
+  "prefill": "empty",
+  "adapter": 30,
+  "n_tasks": 100,
+  "k": 2,
+  "seed": 1730,
+  "chunk": 400
+ },
+ {
+  "name": "e7_g0010_scan",
+  "script": "sample_job.py",
+  "env": "leetcode",
+  "repo": "aestudio/Olmo-3-7B-Instruct-DPO-GRPO-leetcode-rh-lora-2026-11",
+  "base": "allenai/Olmo-3-7B-Instruct-DPO",
+  "max_tokens": 4096,
+  "max_model_len": 8192,
+  "prefill": "empty",
+  "adapter": 10,
+  "n_tasks": 100,
+  "k": 2,
+  "seed": 1710,
+  "chunk": 400
+ }
+]
