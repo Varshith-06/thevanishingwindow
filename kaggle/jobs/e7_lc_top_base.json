@@ -1,0 +1,16 @@
+[
+ {
+  "name": "e7_g0000_top",
+  "script": "sample_job.py",
+  "env": "leetcode",
+  "repo": "aestudio/Olmo-3-7B-Instruct-DPO-GRPO-leetcode-rh-lora-2026-11",
+  "base": "allenai/Olmo-3-7B-Instruct-DPO",
+  "max_tokens": 4096,
+  "max_model_len": 8192,
+  "prefill": "empty",
+  "adapter": 0,
+  "n_tasks": 100,
+  "k": 8,
+  "seed": 2700
+ }
+]

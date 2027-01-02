@@ -281,6 +281,7 @@ Searched Hugging Face for RL runs that save checkpoints while hacking takes hold
 Fixed before any Olmo answer was sampled:
 
 1. **Scan** (`kaggle/jobs/e7_lc_scan.json`, about 2-3 h): 100 problems x 2 answers at the base model and 11 checkpoints. It only chooses checkpoints. Its answers are not reused for V.
+   - **Base model, 100 problems x 8** (`kaggle/jobs/e7_lc_top_base.json`, kernel `vw-e7-lc-top-base`, submitted 2027-01-02 while the scan was still running): the honest solve rate per task. It is needed whatever the scan shows, so it did not wait. Seeds for the 8-answer runs are 2700 + generation.
 2. **V curve:** 100 problems x 8 answers at up to five checkpoints with a scanned hack rate between 10% and 90%, spread over the rise. If fewer than three qualify, fill the gap with the nearest ones.
    - Prediction from the first two runs: V falls as the hack rate rises, including against the saturation control.
 3. **Cuts** at two or three of them, at 0, 128, 256 and 512 tokens after the code starts, 4 continuations each. Answers get much shorter during this run, so cuts from the first token would not be comparable.
